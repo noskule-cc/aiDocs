@@ -6,6 +6,9 @@ Prints the graph, or with --write puts it into the epic's body between
 use, replaced afterwards, so a rerun changes nothing unless the work did).
 The graph is generated, never drawn by hand: the blocked-by links are the source.
 
+Exit 0 on success, 2 when it could not finish: GitHub could not be read, the epic or
+repository is not found, or --write was refused (a cut-off graph, broken markers, a failed edit).
+
 Stdlib only; talks to GitHub through the `gh` CLI (must be logged in).
 
 Usage:
@@ -24,6 +27,9 @@ import tracker  # noqa: E402
 START = "<!-- work-graph:start -->"
 END = "<!-- work-graph:end -->"
 TITLE_LIMIT = 48
+REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
+# Markers quoted in a code span or fence are text about the markers, not the pair.
+CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
 
 # A list that fills its page may be cut off, which --write refuses. The product of the limits
 # stays under GitHub's 500,000-node cap per query (100 x 100 x 20 blockers).
@@ -44,6 +50,10 @@ query($owner: String!, $name: String!, $number: Int!) {
   }
 }
 """ % {"fields": NODE_FIELDS, "limit": SUB_LIMIT}
+
+
+class Unfinished(Exception):
+    """The graph could not be produced or written: exit 2, not a finding."""
 
 
 def tree(node):
@@ -134,13 +144,15 @@ def splice(body, block):
     replacing between a stray start and a later end would delete the text in between.
     """
     section = f"{START}\n{block}\n{END}"
-    starts, ends = body.count(START), body.count(END)
+    # Markers quoted in code are masked, same length, so the indexes still fit the body.
+    bare = CODE.sub(lambda match: " " * len(match.group()), body)
+    starts, ends = bare.count(START), bare.count(END)
     if (starts, ends) == (0, 0):
         return body.rstrip("\n") + "\n\n" + section + "\n"
-    if (starts, ends) != (1, 1) or body.index(START) > body.index(END):
+    if (starts, ends) != (1, 1) or bare.index(START) > bare.index(END):
         raise ValueError(f"the body has {starts} start and {ends} end markers; it needs none, or one start "
                          f"before one end. Fix the markers by hand")
-    return body[:body.index(START)] + section + body[body.index(END) + len(END):]
+    return body[:bare.index(START)] + section + body[bare.index(END) + len(END):]
 
 
 def main():
@@ -150,11 +162,22 @@ def main():
     parser.add_argument("--write", action="store_true", help="write the graph into the epic's body")
     args = parser.parse_args()
     tracker.utf8_output()
+    try:
+        return run(args)
+    except (Unfinished, SystemExit) as error:
+        print(error.code if isinstance(error, SystemExit) else error, file=sys.stderr)
+        return 2
+
+
+def run(args):
     repo = args.repo or tracker.default_repo()
+    if not REPO_NAME.fullmatch(repo):
+        raise Unfinished(f"--repo {repo!r} is not <owner>/<name>")
     owner, name = repo.split("/")
-    node = tracker.gh_graphql(EPIC_QUERY, owner=owner, name=name, number=args.epic)["repository"]["issue"]
+    repository = tracker.gh_graphql(EPIC_QUERY, owner=owner, name=name, number=args.epic)["repository"]
+    node = repository and repository["issue"]
     if node is None:
-        sys.exit(f"{repo}#{args.epic} not found")
+        raise Unfinished(f"{repo}#{args.epic} not found")
     root = tree(node)
     block = render(root)
     cut = cut_off(root)
@@ -165,18 +188,20 @@ def main():
         print(block)
         return 0
     if cut:
-        sys.exit("refusing --write: the graph is incomplete")
+        raise Unfinished("refusing --write: the graph is incomplete")
+    # A body edited on the website comes back with CRLF; compare without it so a rerun changes nothing.
+    current = (node["body"] or "").replace("\r\n", "\n")
     try:
-        body = splice(node["body"] or "", block)
+        body = splice(current, block)
     except ValueError as error:
-        sys.exit(f"{repo}#{args.epic}: {error}")
-    if body == (node["body"] or ""):
+        raise Unfinished(f"{repo}#{args.epic}: {error}") from None
+    if body == current:
         print(f"{repo}#{args.epic}: work graph already current")
         return 0
     result = subprocess.run(["gh", "issue", "edit", str(args.epic), "--repo", repo, "--body-file", "-"],
                             input=body, capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
-        sys.exit(f"gh issue edit failed: {result.stderr.strip()}")
+        raise Unfinished(f"gh issue edit failed: {result.stderr.strip()}")
     print(f"{repo}#{args.epic}: work graph written")
     return 0
 

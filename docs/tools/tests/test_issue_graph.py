@@ -93,6 +93,17 @@ class Splice(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "2 start and 2 end"):
             ig.splice(body, "G")
 
+    def test_markers_quoted_in_code_are_not_the_real_pair(self):
+        quoted = f"Write `{ig.START}` and `{ig.END}` around the graph.\n```\n{ig.START}\n{ig.END}\n```\n"
+        first = ig.splice(quoted, "G1")
+        self.assertEqual(first, quoted + f"\n{ig.START}\nG1\n{ig.END}\n")
+        self.assertEqual(ig.splice(first, "G2"), quoted + f"\n{ig.START}\nG2\n{ig.END}\n")
+
+    def test_a_real_pair_after_quoted_markers_is_replaced_and_the_quote_survives(self):
+        quoted = f"Use `{ig.START}` as the start.\n"
+        body = quoted + f"{ig.START}\nold\n{ig.END}\nTail\n"
+        self.assertEqual(ig.splice(body, "G"), quoted + f"{ig.START}\nG\n{ig.END}\nTail\n")
+
     def test_text_after_the_end_marker_survives(self):
         body = f"Intro\n{ig.START}\nold\n{ig.END}\nMy notes\n"
         self.assertEqual(ig.splice(body, "G"), f"Intro\n{ig.START}\nG\n{ig.END}\nMy notes\n")
@@ -129,9 +140,35 @@ class Run(unittest.TestCase):
 
     def test_write_refuses_broken_markers_and_edits_nothing(self):
         body = f"Intro\n{ig.START}\nold\n\nMy notes\n"
-        with self.assertRaisesRegex(SystemExit, "1 start and 0 end"):
-            self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2), body=body))
-        self.run.assert_not_called()
+        code, _, run = self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2), body=body))
+        self.assertEqual(code, 2)
+        self.assertIn("1 start and 0 end", self.err)
+        run.assert_not_called()
+
+    def test_a_body_with_crlf_from_a_web_edit_is_not_edited_again(self):
+        _, _, run = self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2)))
+        crlf = run.call_args.kwargs["input"].replace("\n", "\r\n")
+        _, out, run = self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2), body=crlf))
+        self.assertIn("already current", out)
+        run.assert_not_called()
+
+    def test_a_read_failure_exits_2(self):
+        with mock.patch.object(ig.tracker, "gh_graphql", side_effect=SystemExit("gh api graphql failed: HTTP 502")), \
+                mock.patch("sys.argv", ["issue-graph.py", "1", "--repo", "acme/app"]), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            code = ig.main()
+        self.assertEqual(code, 2)
+        self.assertIn("HTTP 502", err.getvalue())
+
+    def test_an_epic_that_does_not_exist_exits_2(self):
+        code, _, _ = self.run_main(["9", "--repo", "acme/app"], None)
+        self.assertEqual(code, 2)
+        self.assertIn("acme/app#9 not found", self.err)
+
+    def test_a_repo_without_an_owner_exits_2(self):
+        code, _, _ = self.run_main(["1", "--repo", "app"], epic())
+        self.assertEqual(code, 2)
+        self.assertIn("app", self.err)
 
     def test_output_survives_a_cp1252_redirect(self):
         raw = io.BytesIO()
@@ -146,9 +183,10 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("acme/app#2", self.err)
         for issue in (cut_blockers, epic(node(2), more_children=True)):
-            with self.assertRaisesRegex(SystemExit, "incomplete"):
-                self.run_main(["1", "--repo", "acme/app", "--write"], issue)
-            self.run.assert_not_called()
+            code, _, run = self.run_main(["1", "--repo", "acme/app", "--write"], issue)
+            self.assertEqual(code, 2)
+            self.assertIn("incomplete", self.err)
+            run.assert_not_called()
 
 
 if __name__ == "__main__":

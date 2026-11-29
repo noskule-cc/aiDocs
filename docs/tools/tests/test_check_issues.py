@@ -137,6 +137,38 @@ class Hierarchy(unittest.TestCase):
                                   node(3, type="Task", parent=2)), [])
 
 
+class LevelGaps(unittest.TestCase):
+    epic = node(1, type="Epic", body=EPIC_BODY)
+
+    def test_feature_under_an_untyped_issue_is_not_under_an_epic(self):
+        result = messages(self.epic, node(2, parent=1), node(3, type="Feature", parent=2, body="Wiki: x"))
+        self.assertEqual(for_issue(result, 3),
+                         [("error", "is a feature under #2, an issue without a type; a feature sits under an epic")])
+
+    def test_a_parent_that_was_not_loaded_is_named_instead_of_skipped(self):
+        result = messages(node(2, type="Task", parent=9))
+        self.assertEqual(for_issue(result, 2), [(
+            "warning", "has a parent that was not read (pass its repository with --repo); "
+            "the hierarchy checks skip it")])
+
+    def test_an_open_task_under_a_closed_feature_keeps_the_epic_open(self):
+        result = messages(self.epic, node(2, type="Feature", parent=1, state="CLOSED", body="Wiki: x"),
+                          node(3, type="Task", parent=2))
+        self.assertEqual(for_issue(result, 1), [])
+
+    def test_a_closed_epic_with_an_open_task_below_a_closed_feature_is_an_error(self):
+        result = messages(node(1, type="Epic", body=EPIC_BODY, state="CLOSED"),
+                          node(2, type="Feature", parent=1, state="CLOSED", body="Wiki: x"),
+                          node(3, type="Task", parent=2))
+        self.assertEqual(for_issue(result, 1), [("error", "is a closed epic with open sub-issues")])
+
+    def test_every_descendant_closed_proposes_closing(self):
+        result = messages(self.epic, node(2, type="Feature", parent=1, state="CLOSED", body="Wiki: x"),
+                          node(3, type="Task", parent=2, state="CLOSED"))
+        self.assertEqual(for_issue(result, 1),
+                         [("warning", "has every sub-issue closed; propose closing it to the owner")])
+
+
 class Epics(unittest.TestCase):
     def test_epic_without_acceptance_criteria(self):
         result = messages(node(1, type="Epic", body="Just a bucket"), node(2, type="Task", parent=1))
@@ -145,6 +177,12 @@ class Epics(unittest.TestCase):
     def test_standing_epic_needs_no_acceptance_criteria(self):
         for body in ("Standing: yes", "Maintenance.\n- **Standing:** yes\n"):
             self.assertEqual(messages(node(1, type="Epic", body=body), node(2, type="Task", parent=1)), [], body)
+
+    def test_markers_quoted_in_code_or_comments_do_not_count(self):
+        for body in ("```\nStanding: yes\n```", "<!-- Standing: yes -->", "`Standing: yes`",
+                     "```\n## Acceptance Criteria\n```", "<!--\n## Acceptance\n-->"):
+            result = messages(node(1, type="Epic", body=body), node(2, type="Task", parent=1))
+            self.assertEqual(for_issue(result, 1)[0][1][:32], "is an epic without acceptance cr", body)
 
     def test_the_word_standing_inside_other_words_is_not_the_marker(self):
         for body in ("Improve our understanding of HRV", "Outstanding work on sync", "A standing epic.",
@@ -257,6 +295,14 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("HTTP 502", self.err)
         self.assertEqual(out, "")
+
+    def test_a_repo_without_an_owner_exits_2_without_a_traceback(self):
+        for value in ("app", "acme/", "/app", "a/b/c"):
+            code, out = self.run_main([], ["--repo", value])
+            self.assertEqual(code, 2, value)
+            self.assertIn(value, self.err)
+            self.assertEqual(out, "")
+        self.assertEqual(self.calls, [])
 
     def test_a_repository_that_is_not_found_exits_2(self):
         code, _ = self.run_main([{"repository": None}], ["--repo", REPO])
