@@ -1,4 +1,5 @@
 import io
+import itertools
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -6,6 +7,10 @@ from unittest import mock
 from loader import load
 
 ig = load("issue-graph.py")
+
+
+def graph(text):
+    return f"```mermaid\n{text}\n```"
 
 
 def node(number, state="OPEN", blocked_by=(), children=None, title=None, repo="acme/app", more_blockers=False,
@@ -72,58 +77,114 @@ class CrossRepository(unittest.TestCase):
 
 class Splice(unittest.TestCase):
     def test_appends_then_replaces_in_place_and_a_rerun_changes_nothing(self):
-        first = ig.splice("Intro\n", "GRAPH 1")
-        self.assertEqual(first, f"Intro\n\n{ig.START}\nGRAPH 1\n{ig.END}\n")
-        second = ig.splice(first + "\nTail\n", "GRAPH 2")
-        self.assertEqual(second, f"Intro\n\n{ig.START}\nGRAPH 2\n{ig.END}\n\nTail\n")
-        self.assertEqual(ig.splice(second, "GRAPH 2"), second)
+        first = ig.splice("Intro\n", graph("1"))
+        self.assertEqual(first, f"Intro\n\n{ig.START}\n{graph('1')}\n{ig.END}\n")
+        second = ig.splice(first + "\nTail\n", graph("2"))
+        self.assertEqual(second, f"Intro\n\n{ig.START}\n{graph('2')}\n{ig.END}\n\nTail\n")
+        self.assertEqual(ig.splice(second, graph("2")), second)
 
     def test_start_without_end_is_refused_so_notes_after_it_survive(self):
         body = f"Intro\n{ig.START}\nold graph\n\nMy notes\n"
         with self.assertRaisesRegex(ValueError, "1 start and 0 end"):
-            ig.splice(body, "G")
+            ig.splice(body, graph("G"))
 
     def test_end_without_start_and_reversed_markers_are_refused(self):
         for body in (f"a\n{ig.END}\n", f"a\n{ig.END}\nmiddle\n{ig.START}\n"):
             with self.assertRaises(ValueError):
-                ig.splice(body, "G")
+                ig.splice(body, graph("G"))
 
     def test_two_pairs_with_text_between_are_refused(self):
         body = f"{ig.START}\nA\n{ig.END}\nMy notes\n{ig.START}\nB\n{ig.END}\n"
         with self.assertRaisesRegex(ValueError, "2 start and 2 end"):
-            ig.splice(body, "G")
+            ig.splice(body, graph("G"))
 
-    def test_markers_quoted_in_code_are_not_the_real_pair(self):
-        quoted = f"Write `{ig.START}` and `{ig.END}` around the graph.\n```\n{ig.START}\n{ig.END}\n```\n"
-        first = ig.splice(quoted, "G1")
-        self.assertEqual(first, quoted + f"\n{ig.START}\nG1\n{ig.END}\n")
-        self.assertEqual(ig.splice(first, "G2"), quoted + f"\n{ig.START}\nG2\n{ig.END}\n")
+    def test_markers_quoted_inline_are_not_the_real_pair(self):
+        quoted = f"Write `{ig.START}` and ``{ig.END}`` around the graph.\n"
+        first = ig.splice(quoted, graph("G1"))
+        self.assertEqual(first, quoted + f"\n{ig.START}\n{graph('G1')}\n{ig.END}\n")
+        self.assertEqual(ig.splice(first, graph("G2")), quoted + f"\n{ig.START}\n{graph('G2')}\n{ig.END}\n")
 
     def test_a_real_pair_after_quoted_markers_is_replaced_and_the_quote_survives(self):
-        quoted = f"Use `{ig.START}` as the start.\n"
-        body = quoted + f"{ig.START}\nold\n{ig.END}\nTail\n"
-        self.assertEqual(ig.splice(body, "G"), quoted + f"{ig.START}\nG\n{ig.END}\nTail\n")
+        quoted = f"Use ``{ig.START}`` as the start.\n"
+        body = quoted + f"{ig.START}\n{graph('old')}\n{ig.END}\nTail\n"
+        self.assertEqual(ig.splice(body, graph("G")), quoted + f"{ig.START}\n{graph('G')}\n{ig.END}\nTail\n")
 
-    def test_markers_quoted_in_a_tilde_fence_are_not_the_real_pair(self):
-        graph = f"{ig.START}\nold\n{ig.END}\n"
-        quoted = f"~~~\n{ig.START}\n{ig.END}\n~~~\n"
-        body = f"Intro\n{graph}\nHow it works:\n{quoted}"
-        self.assertEqual(ig.splice(body, "G"), f"Intro\n{ig.START}\nG\n{ig.END}\n\nHow it works:\n{quoted}")
-
-    def test_a_fence_closes_only_with_its_own_character_and_at_least_its_length(self):
-        for opener, not_closer in (("~~~", "```"), ("````", "```"), ("```", "~~~")):
+    def test_a_marker_line_inside_a_fence_is_refused(self):
+        for opener, not_closer in (("```", "~~~"), ("~~~", "```"), ("````", "```")):
             quoted = f"{opener}\n{not_closer}\n{ig.START}\n{ig.END}\n{opener}\n"
-            self.assertEqual(ig.splice(quoted, "G"), quoted + f"\n{ig.START}\nG\n{ig.END}\n", opener)
+            for body in (quoted, f"Intro\n{ig.START}\n{graph('old')}\n{ig.END}\n\nHow it works:\n{quoted}"):
+                with self.assertRaisesRegex(ValueError, "inside a code block", msg=body):
+                    ig.splice(body, graph("G"))
 
-    def test_a_stray_fence_before_the_real_pair_does_not_refuse_the_write(self):
+    def test_an_unclosed_fence_is_refused(self):
         generated = f"{ig.START}\n```mermaid\nold\n```\n\nnote\n{ig.END}"
-        for stray in ("```", "~~~", "````"):
-            body = f"Intro\n{stray}\nnotes\n{generated}\nTail\n"
-            self.assertEqual(ig.splice(body, "G"), f"Intro\n{stray}\nnotes\n{ig.START}\nG\n{ig.END}\nTail\n", stray)
+        for body in (f"Intro\n~~~\nnotes\n{generated}\nTail\n", f"Intro\n{generated}\nTail\n```\n"):
+            with self.assertRaisesRegex(ValueError, "never closes", msg=body):
+                ig.splice(body, graph("G"))
+
+    def test_quoted_start_and_a_stray_fence_hiding_the_real_start_are_refused(self):
+        # Re-review of e49f102, body 1: the splice from the quoted start deleted "notes".
+        body = (f"Write ``{ig.START}`` first.\n```\nnotes\n"
+                f"{ig.START}\n```mermaid\nold\n```\n{ig.END}\nTail\n")
+        with self.assertRaises(ValueError):
+            ig.splice(body, graph("G"))
+
+    def test_a_stray_fence_shifting_example_fences_is_refused(self):
+        # Re-review of e49f102, body 2: the quoted pair in the second example was rewritten.
+        body = (f"```\nstray\n````\nexample\n````\n{ig.START}\n```mermaid\nold\n```\n{ig.END}\n"
+                f"````\n{ig.START}\n{ig.END}\n````\n")
+        with self.assertRaises(ValueError):
+            ig.splice(body, graph("G"))
+
+    def test_a_pair_that_holds_no_generated_graph_is_refused(self):
+        # Two stray fences pair up, so the example's pair is not masked.
+        for body in (f"notes\n```\n```\n{ig.START}\n{ig.END}\n```\n```\n", f"{ig.START}\nmy own notes\n{ig.END}\n"):
+            with self.assertRaisesRegex(ValueError, "not a generated graph", msg=body):
+                ig.splice(body, graph("G"))
+
+    def test_a_pair_quoted_in_double_backticks_or_indented_is_not_the_real_pair(self):
+        # Re-review of e49f102, body 3: with no real pair, the quoted pair was taken as real.
+        for quoted in (f"Write ``{ig.START}`` and ``{ig.END}``.\n", f"Example:\n\n    {ig.START}\n    {ig.END}\n",
+                       f"> {ig.START}\n> {ig.END}\n"):
+            self.assertEqual(ig.splice(quoted, graph("G")), quoted + f"\n{ig.START}\n{graph('G')}\n{ig.END}\n", quoted)
+
+    def test_a_fence_indented_four_spaces_is_indented_code_not_a_fence(self):
+        # Re-review of e49f102, body 4.
+        body = f"Intro\n    ```\n{ig.START}\n{graph('old')}\n{ig.END}\n    ```\n"
+        self.assertEqual(ig.splice(body, graph("G")), f"Intro\n    ```\n{ig.START}\n{graph('G')}\n{ig.END}\n    ```\n")
+
+    def test_a_marker_line_ending_in_a_carriage_return_is_a_marker(self):
+        body = f"Intro\r\n{ig.START}\r\n```mermaid\r\nold\r\n```\r\n{ig.END}\r\nTail\r\n"
+        self.assertEqual(ig.splice(body, graph("G")), f"Intro\r\n{ig.START}\n{graph('G')}\n{ig.END}\r\nTail\r\n")
+
+    def test_any_body_is_refused_or_changed_only_between_the_real_markers(self):
+        real = f"{ig.START}\n```mermaid\nold\n```\n{ig.END}"
+        pieces = ["notes", "```", "~~~", "````", f"Write ``{ig.START}`` and `{ig.END}`.", "Use `` ` `` for code.",
+                  f"    {ig.START}\n    {ig.END}", f"```\n{ig.START}\n{ig.END}\n```", f"````\n{ig.START}\n````",
+                  f"~~~\n{ig.END}\n~~~", ig.START, ig.END]
+        section = f"{ig.START}\n{graph('G')}\n{ig.END}"
+        written = 0
+        for before in itertools.product(pieces, repeat=2):
+            for after in itertools.product(pieces, repeat=2):
+                for parts in ((*before, *after), (*before, real, *after)):
+                    if real not in parts and {ig.START, ig.END} & set(parts):
+                        continue  # bare markers without the real section are a real pair or broken ones
+                    body = "\n".join(parts) + "\n"
+                    try:
+                        result = ig.splice(body, graph("G"))
+                    except ValueError:
+                        continue
+                    written += 1
+                    if real in parts:
+                        expected = "\n".join((*before, section, *after)) + "\n"
+                    else:
+                        expected = body.rstrip("\n") + "\n\n" + section + "\n"
+                    self.assertEqual(result, expected, body)
+        self.assertGreater(written, 1000)
 
     def test_text_after_the_end_marker_survives(self):
-        body = f"Intro\n{ig.START}\nold\n{ig.END}\nMy notes\n"
-        self.assertEqual(ig.splice(body, "G"), f"Intro\n{ig.START}\nG\n{ig.END}\nMy notes\n")
+        body = f"Intro\n{ig.START}\n{graph('old')}\n{ig.END}\nMy notes\n"
+        self.assertEqual(ig.splice(body, graph("G")), f"Intro\n{ig.START}\n{graph('G')}\n{ig.END}\nMy notes\n")
 
 
 class Run(unittest.TestCase):

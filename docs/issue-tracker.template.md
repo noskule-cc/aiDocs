@@ -169,7 +169,7 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 
 Issue state is not in any diff, so it is not a `/maintain change` job: the `issue-writer` agent runs it after creating issues, and `/maintain full` runs it at cycle end.
 
-`python docs/tools/issue-graph.py <epic> [--repo <owner>/<name>] [--write]` renders the epic's sub-issues and their blocked-by links as a Mermaid flowchart (feature groups its tasks; arrow: blocker to blocked). `--write` puts it into the epic's body between `<!-- work-graph:start -->` and `<!-- work-graph:end -->`, replacing the previous one; never draw it by hand. Rerun it after the links change. It exits 2, like `check-issues.py`, when it could not finish (GitHub unreadable, epic not found, `--write` refused).
+`python docs/tools/issue-graph.py <epic> [--repo <owner>/<name>] [--write]` renders the epic's sub-issues and their blocked-by links as a Mermaid flowchart (feature groups its tasks; arrow: blocker to blocked). `--write` puts it into the epic's body between `<!-- work-graph:start -->` and `<!-- work-graph:end -->`, replacing the previous one; never draw it by hand. Only marker lines at column 0 count, so quote a marker inline to write about it. `--write` changes nothing outside the markers: it refuses when a marker line sits in a code block, a code fence never closes, or the section holds no generated graph. Rerun it after the links change. It exits 2, like `check-issues.py`, when it could not finish (GitHub unreadable, epic not found, `--write` refused).
 
 ## IDs
 

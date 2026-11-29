@@ -194,6 +194,15 @@ class Epics(unittest.TestCase):
                      "```\nnotes\n\nStanding: yes"):
             self.assertEqual(messages(node(1, type="Epic", body=body), node(2, type="Task", parent=1)), [], body)
 
+    def test_a_code_span_closes_only_with_a_backtick_run_of_its_own_length(self):
+        result = messages(node(1, type="Epic", body="``Standing: yes` `` is how a standing epic is marked."),
+                          node(2, type="Task", parent=1))
+        self.assertEqual(for_issue(result, 1)[0][1][:32], "is an epic without acceptance cr")
+
+    def test_a_fence_indented_four_spaces_does_not_hide_a_real_heading(self):
+        body = "    ```\n\n## Acceptance Criteria\n- [ ] done\n    ```"
+        self.assertEqual(messages(node(1, type="Epic", body=body), node(2, type="Task", parent=1)), [])
+
     def test_the_word_standing_inside_other_words_is_not_the_marker(self):
         for body in ("Improve our understanding of HRV", "Outstanding work on sync", "A standing epic.",
                      "Standing: no"):

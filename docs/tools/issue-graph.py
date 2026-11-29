@@ -9,9 +9,10 @@ The graph is generated, never drawn by hand: the blocked-by links are the source
 Exit 0 on success, 2 when it could not finish: GitHub could not be read, the epic or
 repository is not found, or --write was refused (a cut-off graph, broken markers, a failed edit).
 
-Markers quoted in code (a span, or a ``` or ~~~ fence) are not the pair. A fence that never closes
-is stray text and hides nothing. If a stray fence pairs with the graph's own fence and hides the real
-start, the body is read without fences; if the markers are still not one start before one end, --write refuses.
+--write changes nothing outside the markers. Only a marker that fills a whole line at column 0 counts;
+markers quoted inline or indented are text. It refuses when the markers are not one start before one
+end, when a marker line sits inside a ``` or ~~~ block, when a fence never closes, or when the text
+after the start is not a generated graph.
 
 Stdlib only; talks to GitHub through the `gh` CLI (must be logged in).
 
@@ -30,6 +31,7 @@ import tracker  # noqa: E402
 
 START = "<!-- work-graph:start -->"
 END = "<!-- work-graph:end -->"
+MARKER_LINE = re.compile(rf"^({re.escape(START)}|{re.escape(END)})\r?$", re.M)
 TITLE_LIMIT = 48
 REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
 
@@ -142,23 +144,32 @@ def render(epic):
 def splice(body, block):
     """Put the block between the markers of a body; append the markers when missing.
 
-    Raises ValueError for any shape other than no marker, or one start before one end:
-    replacing between a stray start and a later end would delete the text in between.
+    Only a marker that fills a line at column 0 counts, the way the tool writes it; one quoted inline,
+    indented or in a blockquote is text about the markers. Raises ValueError, so nothing outside the
+    markers is ever changed, for any shape other than no marker or one start before one end, and
+    when code may hide a marker: a marker line inside a fenced block, a fence that never closes, or
+    a section that does not open with the graph's fence.
     """
     section = f"{START}\n{block}\n{END}"
-    # Markers quoted in code are text about the markers, not the pair. Masking keeps the length, so
-    # the indexes still fit the body. A stray fence can pair up with the graph's own fence and hide
-    # the real start; when that leaves no valid pair, read the body without fences before refusing.
-    for bare in (tracker.mask_code(body), tracker.mask_code(body, fences=False)):
-        starts, ends = bare.count(START), bare.count(END)
-        if (starts, ends) == (0, 0) or (starts, ends) == (1, 1) and bare.index(START) < bare.index(END):
-            break
-    if (starts, ends) == (0, 0):
+    lines = body.splitlines(keepends=True)
+    unclosed = [first for first, last in tracker.code_fences(lines) if last is None]
+    if unclosed:
+        raise ValueError(f"the code fence on line {unclosed[0] + 1} never closes, so it is unclear which "
+                         f"markers are code. Close or remove it by hand")
+    markers = list(MARKER_LINE.finditer(body))
+    if len(markers) != len(MARKER_LINE.findall(tracker.mask_code(body))):
+        raise ValueError("a marker line is inside a code block. Quote markers inline instead, or fix them by hand")
+    kinds = [marker.group(1) for marker in markers]
+    if not kinds:
         return body.rstrip("\n") + "\n\n" + section + "\n"
-    if (starts, ends) != (1, 1) or bare.index(START) > bare.index(END):
-        raise ValueError(f"the body has {starts} start and {ends} end markers; it needs none, or one start "
-                         f"before one end. Fix the markers by hand")
-    return body[:bare.index(START)] + section + body[bare.index(END) + len(END):]
+    if kinds != [START, END]:
+        raise ValueError(f"the body has {kinds.count(START)} start and {kinds.count(END)} end markers; it needs "
+                         f"none, or one start before one end. Fix the markers by hand")
+    # Two stray fences can pair up so that markers quoted in an example look real. The section this tool
+    # writes always opens with the graph's fence, so anything else is refused rather than replaced.
+    if not body.startswith("\n```mermaid", markers[0].end()):
+        raise ValueError("the text after the start marker is not a generated graph. Fix the markers by hand")
+    return body[:markers[0].start()] + section + body[markers[1].start() + len(END):]
 
 
 def main():
