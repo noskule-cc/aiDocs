@@ -25,6 +25,7 @@ Usage:
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 
@@ -118,6 +119,35 @@ def default_repo():
     if result.returncode != 0:
         sys.exit("No --repo given and `gh repo view` found no repository here")
     return result.stdout.strip()
+
+
+FENCE_OPEN = re.compile(r"[ \t>]*(`{3,}|~{3,})(.*)")
+INLINE_CODE = re.compile(r"`[^`\n]*`")
+
+
+def mask_code(text, fences=True):
+    """The text with code blocks and spans blanked, same length, so indexes still fit the original.
+
+    Fences follow CommonMark: ``` or ~~~, closed only by the same character at least as long.
+    A fence that never closes is taken for stray text and masks nothing: a stray fence must not
+    hide the real marker or heading after it. With fences=False only inline spans are masked.
+    """
+    lines = text.splitlines(keepends=True)
+    blanked = [False] * len(lines)
+    if fences:
+        opener = None
+        for number, line in enumerate(lines):
+            if opener is None:
+                found = FENCE_OPEN.match(line.rstrip("\r\n"))
+                if found and not (found.group(1)[0] == "`" and "`" in found.group(2)):
+                    opener = (number, found.group(1))
+            else:
+                char, length = opener[1][0], len(opener[1])
+                if re.fullmatch(rf"[ \t>]*{re.escape(char)}{{{length},}}[ \t]*", line.rstrip("\r\n")):
+                    blanked[opener[0]:number + 1] = [True] * (number + 1 - opener[0])
+                    opener = None
+    kept = "".join(re.sub(r"[^\r\n]", " ", line) if hidden else line for line, hidden in zip(lines, blanked))
+    return INLINE_CODE.sub(lambda match: " " * len(match.group()), kept)
 
 
 def utf8_output():

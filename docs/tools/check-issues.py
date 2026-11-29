@@ -59,7 +59,7 @@ query($owner: String!, $name: String!, $cursor: String) {
 """ % {"labels": LABEL_LIMIT, "blockers": BLOCKER_LIMIT}
 
 PROSE_DEPENDENCY = re.compile(r"\b(depends on|blocked by|blocks)\s+((?:#\d+(?:\s*(?:,|and|&)\s*)?)+)", re.I)
-FENCED_OR_INLINE_CODE = re.compile(r"```.*?```|`[^`\n]*`|<!--.*?-->", re.S)
+COMMENT = re.compile(r"<!--.*?-->", re.S)
 WIKI_REFERENCE = re.compile(r"(?im)^[\s>*-]*\**wiki( page)?\**\s*:|/wiki/|\bwiki/\S+\.md")
 REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
 ACCEPTANCE_HEADING = re.compile(r"(?im)^#+\s*acceptance")
@@ -128,9 +128,14 @@ def area_labels(issue, exempt):
             and label.lower() not in DEFAULT_LABELS | exempt]
 
 
+def prose(body):
+    """The body without code and HTML comments: markers quoted there are text about the markers."""
+    return COMMENT.sub(lambda match: " " * len(match.group()), tracker.mask_code(body))
+
+
 def prose_dependencies(body):
     """Yield (relation, number) for each order written in prose, outside code."""
-    text = FENCED_OR_INLINE_CODE.sub("", body)
+    text = prose(body)
     for match in PROSE_DEPENDENCY.finditer(text):
         for number in re.findall(r"#(\d+)", match.group(2)):
             yield match.group(1).lower(), int(number)
@@ -220,14 +225,14 @@ def check(issues, require_wiki=False, exempt_labels=()):
             if depth(issue) > MAX_DEPTH:
                 add("error", issue, f"sits {depth(issue)} levels deep; the standard allows {MAX_DEPTH}")
 
-            if level == FEATURE and not WIKI_REFERENCE.search(issue.body):
+            if level == FEATURE and not WIKI_REFERENCE.search(prose(issue.body)):
                 add("error" if require_wiki else "warning", issue,
                     "is a Feature that names no wiki page (a `Wiki: <page>` line)")
 
             if level == EPIC:
-                prose = FENCED_OR_INLINE_CODE.sub("", issue.body)
-                standing = bool(STANDING_MARKER.search(prose))
-                if not ACCEPTANCE_HEADING.search(prose) and not standing:
+                text = prose(issue.body)
+                standing = bool(STANDING_MARKER.search(text))
+                if not ACCEPTANCE_HEADING.search(text) and not standing:
                     add("error", issue, "is an epic without acceptance criteria "
                         "(an `## Acceptance Criteria` section, or a `Standing: yes` line)")
                 kids = descendants(issue)

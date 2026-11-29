@@ -104,6 +104,23 @@ class Splice(unittest.TestCase):
         body = quoted + f"{ig.START}\nold\n{ig.END}\nTail\n"
         self.assertEqual(ig.splice(body, "G"), quoted + f"{ig.START}\nG\n{ig.END}\nTail\n")
 
+    def test_markers_quoted_in_a_tilde_fence_are_not_the_real_pair(self):
+        graph = f"{ig.START}\nold\n{ig.END}\n"
+        quoted = f"~~~\n{ig.START}\n{ig.END}\n~~~\n"
+        body = f"Intro\n{graph}\nHow it works:\n{quoted}"
+        self.assertEqual(ig.splice(body, "G"), f"Intro\n{ig.START}\nG\n{ig.END}\n\nHow it works:\n{quoted}")
+
+    def test_a_fence_closes_only_with_its_own_character_and_at_least_its_length(self):
+        for opener, not_closer in (("~~~", "```"), ("````", "```"), ("```", "~~~")):
+            quoted = f"{opener}\n{not_closer}\n{ig.START}\n{ig.END}\n{opener}\n"
+            self.assertEqual(ig.splice(quoted, "G"), quoted + f"\n{ig.START}\nG\n{ig.END}\n", opener)
+
+    def test_a_stray_fence_before_the_real_pair_does_not_refuse_the_write(self):
+        generated = f"{ig.START}\n```mermaid\nold\n```\n\nnote\n{ig.END}"
+        for stray in ("```", "~~~", "````"):
+            body = f"Intro\n{stray}\nnotes\n{generated}\nTail\n"
+            self.assertEqual(ig.splice(body, "G"), f"Intro\n{stray}\nnotes\n{ig.START}\nG\n{ig.END}\nTail\n", stray)
+
     def test_text_after_the_end_marker_survives(self):
         body = f"Intro\n{ig.START}\nold\n{ig.END}\nMy notes\n"
         self.assertEqual(ig.splice(body, "G"), f"Intro\n{ig.START}\nG\n{ig.END}\nMy notes\n")
@@ -112,7 +129,7 @@ class Splice(unittest.TestCase):
 class Run(unittest.TestCase):
     def run_main(self, argv, issue, out=None):
         out = out or io.StringIO()
-        with mock.patch.object(ig.tracker, "gh_graphql", return_value={"repository": {"issue": issue}}), \
+        with mock.patch.object(ig.tracker, "gh_graphql", return_value={"repository": {"issue": issue}}) as graphql, \
                 mock.patch.object(ig.subprocess, "run") as run, \
                 mock.patch("sys.argv", ["issue-graph.py", *argv]), redirect_stdout(out), \
                 redirect_stderr(io.StringIO()) as err:
@@ -120,7 +137,7 @@ class Run(unittest.TestCase):
             try:
                 code = ig.main()
             finally:
-                self.run, self.err = run, err.getvalue()
+                self.run, self.graphql, self.err = run, graphql, err.getvalue()
         return code, getattr(out, "getvalue", str)(), run
 
     def test_default_prints_and_does_not_edit_the_issue(self):
@@ -165,10 +182,13 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("acme/app#9 not found", self.err)
 
-    def test_a_repo_without_an_owner_exits_2(self):
-        code, _, _ = self.run_main(["1", "--repo", "app"], epic())
+    def test_a_repo_without_an_owner_exits_2_before_gh_is_called(self):
+        code, out, run = self.run_main(["1", "--repo", "app"], epic())
         self.assertEqual(code, 2)
-        self.assertIn("app", self.err)
+        self.assertEqual(self.err.strip(), "--repo 'app' is not <owner>/<name>")
+        self.assertEqual(out, "")
+        run.assert_not_called()
+        self.graphql.assert_not_called()
 
     def test_output_survives_a_cp1252_redirect(self):
         raw = io.BytesIO()

@@ -184,6 +184,16 @@ class Epics(unittest.TestCase):
             result = messages(node(1, type="Epic", body=body), node(2, type="Task", parent=1))
             self.assertEqual(for_issue(result, 1)[0][1][:32], "is an epic without acceptance cr", body)
 
+    def test_tilde_fences_hide_markers_too(self):
+        for body in ("~~~\nStanding: yes\n~~~", "~~~\n## Acceptance Criteria\n~~~", "````\n```\n## Acceptance\n````"):
+            result = messages(node(1, type="Epic", body=body), node(2, type="Task", parent=1))
+            self.assertEqual(for_issue(result, 1)[0][1][:32], "is an epic without acceptance cr", body)
+
+    def test_a_stray_fence_does_not_hide_a_real_acceptance_heading_or_marker(self):
+        for body in ("Use ``` for code.\n\n## Acceptance Criteria\n- [ ] done", "~~~\noops\n\n## Acceptance Criteria\n- [ ] done",
+                     "```\nnotes\n\nStanding: yes"):
+            self.assertEqual(messages(node(1, type="Epic", body=body), node(2, type="Task", parent=1)), [], body)
+
     def test_the_word_standing_inside_other_words_is_not_the_marker(self):
         for body in ("Improve our understanding of HRV", "Outstanding work on sync", "A standing epic.",
                      "Standing: no"):
@@ -219,6 +229,12 @@ class Wiki(unittest.TestCase):
         for body in ("- Wiki: [Page](https://github.com/acme/app/wiki/page)", "see https://github.com/acme/app/wiki/x",
                      "**Wiki page:** training-types.md"):
             self.assertEqual(messages(self.epic, node(2, type="Feature", parent=1, body=body)), [], body)
+
+
+    def test_wiki_marker_quoted_in_code_does_not_name_a_page(self):
+        for body in ("`Wiki: page`", "```\nWiki: page\n```", "~~~\nWiki: page\n~~~", "<!-- Wiki: page -->"):
+            result = messages(self.epic, node(2, type="Feature", parent=1, body=body))
+            self.assertEqual([s for s, *_ in result], ["warning"], body)
 
 
 class ProseOrder(unittest.TestCase):

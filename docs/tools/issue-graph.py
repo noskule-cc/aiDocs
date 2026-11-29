@@ -9,6 +9,10 @@ The graph is generated, never drawn by hand: the blocked-by links are the source
 Exit 0 on success, 2 when it could not finish: GitHub could not be read, the epic or
 repository is not found, or --write was refused (a cut-off graph, broken markers, a failed edit).
 
+Markers quoted in code (a span, or a ``` or ~~~ fence) are not the pair. A fence that never closes
+is stray text and hides nothing. If a stray fence pairs with the graph's own fence and hides the real
+start, the body is read without fences; if the markers are still not one start before one end, --write refuses.
+
 Stdlib only; talks to GitHub through the `gh` CLI (must be logged in).
 
 Usage:
@@ -28,8 +32,6 @@ START = "<!-- work-graph:start -->"
 END = "<!-- work-graph:end -->"
 TITLE_LIMIT = 48
 REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
-# Markers quoted in a code span or fence are text about the markers, not the pair.
-CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
 
 # A list that fills its page may be cut off, which --write refuses. The product of the limits
 # stays under GitHub's 500,000-node cap per query (100 x 100 x 20 blockers).
@@ -144,9 +146,13 @@ def splice(body, block):
     replacing between a stray start and a later end would delete the text in between.
     """
     section = f"{START}\n{block}\n{END}"
-    # Markers quoted in code are masked, same length, so the indexes still fit the body.
-    bare = CODE.sub(lambda match: " " * len(match.group()), body)
-    starts, ends = bare.count(START), bare.count(END)
+    # Markers quoted in code are text about the markers, not the pair. Masking keeps the length, so
+    # the indexes still fit the body. A stray fence can pair up with the graph's own fence and hide
+    # the real start; when that leaves no valid pair, read the body without fences before refusing.
+    for bare in (tracker.mask_code(body), tracker.mask_code(body, fences=False)):
+        starts, ends = bare.count(START), bare.count(END)
+        if (starts, ends) == (0, 0) or (starts, ends) == (1, 1) and bare.index(START) < bare.index(END):
+            break
     if (starts, ends) == (0, 0):
         return body.rstrip("\n") + "\n\n" + section + "\n"
     if (starts, ends) != (1, 1) or bare.index(START) > bare.index(END):
