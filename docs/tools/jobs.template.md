@@ -68,7 +68,7 @@ The issue hierarchy of `issue-tracker.md` that a script can verify: type and lev
 Regenerates the Mermaid work graph in an epic's body from its sub-issues and "blocked by" links. Delete this row and section together with Check issues.
 
 1. Find the open epics whose links changed (the Epics view), run `python docs/tools/issue-graph.py <epic> --repo <owner>/<name> --write` for each
-2. Output: "written" or "already current"; the graph is never edited by hand. Exit 0: printed or written; exit 2: not finished (GitHub unreadable, epic or repository not found, or `--write` refused because of a cut-off graph or broken markers), nothing was changed. It never exits 1
+2. Output: "written" or "already current"; the graph is never edited by hand. Exit 0: printed or written; exit 2: not finished (GitHub unreadable, epic or repository not found, or `--write` refused because of a cut-off graph or broken markers), nothing was changed. Broken markers means a full marker comment is missing, repeated, quoted in the body, or not on a line of its own; the message says which. Fix the body by hand, naming any quoted marker without its comment brackets, and rerun. It never exits 1
 
 ### Verification map
 

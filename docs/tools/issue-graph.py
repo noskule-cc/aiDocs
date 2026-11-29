@@ -9,10 +9,12 @@ The graph is generated, never drawn by hand: the blocked-by links are the source
 Exit 0 on success, 2 when it could not finish: GitHub could not be read, the epic or
 repository is not found, or --write was refused (a cut-off graph, broken markers, a failed edit).
 
---write changes nothing outside the markers. Only a marker that fills a whole line at column 0 counts;
-markers quoted inline or indented are text. It refuses when the markers are not one start before one
-end, when a marker line sits inside a ``` or ~~~ block, when a fence never closes, or when the text
-after the start is not a generated graph.
+--write changes nothing outside the markers. It looks for the two marker strings anywhere in the body,
+in code too, and never parses Markdown. It appends the section when neither occurs. It replaces the section
+when each occurs once, on a line of its own at column 0, start first, with the graph's ```mermaid fence on
+the line after the start. It refuses anything else, so write about the markers without the comment brackets:
+work-graph:start, not the full marker. A whole generated section quoted with its brackets, in a body that has
+no real one, is taken for the real one.
 
 Stdlib only; talks to GitHub through the `gh` CLI (must be logged in).
 
@@ -31,7 +33,6 @@ import tracker  # noqa: E402
 
 START = "<!-- work-graph:start -->"
 END = "<!-- work-graph:end -->"
-MARKER_LINE = re.compile(rf"^({re.escape(START)}|{re.escape(END)})\r?$", re.M)
 TITLE_LIMIT = 48
 REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
 
@@ -142,34 +143,27 @@ def render(epic):
 
 
 def splice(body, block):
-    """Put the block between the markers of a body; append the markers when missing.
+    """Put the block between the markers of a body; append the markers when the body names neither.
 
-    Only a marker that fills a line at column 0 counts, the way the tool writes it; one quoted inline,
-    indented or in a blockquote is text about the markers. Raises ValueError, so nothing outside the
-    markers is ever changed, for any shape other than no marker or one start before one end, and
-    when code may hide a marker: a marker line inside a fenced block, a fence that never closes, or
-    a section that does not open with the graph's fence.
+    Raises ValueError, so nothing outside the markers is ever changed, for every other body: a marker
+    string that occurs twice, alone, inside a line, or anywhere else a quoted example could put it.
     """
     section = f"{START}\n{block}\n{END}"
-    lines = body.splitlines(keepends=True)
-    unclosed = [first for first, last in tracker.code_fences(lines) if last is None]
-    if unclosed:
-        raise ValueError(f"the code fence on line {unclosed[0] + 1} never closes, so it is unclear which "
-                         f"markers are code. Close or remove it by hand")
-    markers = list(MARKER_LINE.finditer(body))
-    if len(markers) != len(MARKER_LINE.findall(tracker.mask_code(body))):
-        raise ValueError("a marker line is inside a code block. Quote markers inline instead, or fix them by hand")
-    kinds = [marker.group(1) for marker in markers]
-    if not kinds:
-        return body.rstrip("\n") + "\n\n" + section + "\n"
-    if kinds != [START, END]:
-        raise ValueError(f"the body has {kinds.count(START)} start and {kinds.count(END)} end markers; it needs "
-                         f"none, or one start before one end. Fix the markers by hand")
-    # Two stray fences can pair up so that markers quoted in an example look real. The section this tool
-    # writes always opens with the graph's fence, so anything else is refused rather than replaced.
-    if not body.startswith("\n```mermaid", markers[0].end()):
-        raise ValueError("the text after the start marker is not a generated graph. Fix the markers by hand")
-    return body[:markers[0].start()] + section + body[markers[1].start() + len(END):]
+    starts, ends = body.count(START), body.count(END)
+    if starts == ends == 0:
+        head = body.rstrip("\n")
+        return (head + "\n\n" if head else "") + section + "\n"
+    bare = "write about the markers without the comment brackets (work-graph:start), or fix them by hand"
+    if (starts, ends) != (1, 1):
+        raise ValueError(f"the body has {starts} start and {ends} end markers, in code too; it needs one "
+                         f"of each around the graph. To quote them, {bare}")
+    lines = [line.removesuffix("\r") for line in body.split("\n")]
+    if START not in lines or END not in lines:
+        raise ValueError(f"a marker is not on a line of its own at column 0. To quote it, {bare}")
+    first, last = lines.index(START), lines.index(END)
+    if first > last or lines[first + 1] != "```mermaid":
+        raise ValueError(f"the markers do not hold a generated graph. To quote them, {bare}")
+    return body[:body.index(START)] + section + body[body.index(END) + len(END):]
 
 
 def main():
