@@ -59,8 +59,9 @@ query($owner: String!, $name: String!, $cursor: String) {
 """ % {"labels": LABEL_LIMIT, "blockers": BLOCKER_LIMIT}
 
 PROSE_DEPENDENCY = re.compile(r"\b(depends on|blocked by|blocks)\s+((?:#\d+(?:\s*(?:,|and|&)\s*)?)+)", re.I)
-FENCED_OR_INLINE_CODE = re.compile(r"```.*?```|`[^`\n]*`|<!--.*?-->", re.S)
+COMMENT = re.compile(r"<!--.*?-->", re.S)
 WIKI_REFERENCE = re.compile(r"(?im)^[\s>*-]*\**wiki( page)?\**\s*:|/wiki/|\bwiki/\S+\.md")
+REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
 ACCEPTANCE_HEADING = re.compile(r"(?im)^#+\s*acceptance")
 STANDING_MARKER = re.compile(r"(?im)^[\s>*-]*\**standing\s*:\**\s*yes\b")
 
@@ -127,12 +128,22 @@ def area_labels(issue, exempt):
             and label.lower() not in DEFAULT_LABELS | exempt]
 
 
+def prose(body):
+    """The body without code and HTML comments: markers quoted there are text about the markers."""
+    return COMMENT.sub(lambda match: " " * len(match.group()), tracker.mask_code(body))
+
+
 def prose_dependencies(body):
     """Yield (relation, number) for each order written in prose, outside code."""
-    text = FENCED_OR_INLINE_CODE.sub("", body)
+    text = prose(body)
     for match in PROSE_DEPENDENCY.finditer(text):
         for number in re.findall(r"#(\d+)", match.group(2)):
             yield match.group(1).lower(), int(number)
+
+
+def describe(kind):
+    kind = kind or "issue without a type"
+    return ("an " if kind[0] in "aeiou" else "a ") + kind
 
 
 def check(issues, require_wiki=False, exempt_labels=()):
@@ -156,6 +167,15 @@ def check(issues, require_wiki=False, exempt_labels=()):
             count += 1
             issue = by_id.get(issue.parent_id)
         return count
+
+    def descendants(issue):
+        found, pending = {}, list(children.get(issue.id, []))
+        while pending:
+            kid = pending.pop()
+            if kid.id not in found:
+                found[kid.id] = kid
+                pending += children.get(kid.id, [])
+        return list(found.values())
 
     def top_of(issue):
         """The topmost loaded ancestor, or None when the chain leaves the loaded issues or loops."""
@@ -191,27 +211,31 @@ def check(issues, require_wiki=False, exempt_labels=()):
                 add("error", issue, "is an epic with a parent; an epic is top level")
             elif level is not None and level != EPIC and not issue.parent_id and kind != "bug":
                 add("error", issue, "has no parent epic (only a bug may stay parentless)")
-            elif level == FEATURE and parent_level is not None and parent_level != EPIC:
-                add("error", issue, f"is a {kind} under #{parent.number}, a {types[parent.id]}; "
-                    f"a feature sits under an epic")
+            elif level == FEATURE and parent and parent_level != EPIC:
+                add("error", issue, f"is a {kind} under #{parent.number}, "
+                    f"{describe(types[parent.id])}; a feature sits under an epic")
             elif level is not None and level != EPIC and issue.parent_id:
                 top = top_of(issue)
                 if top and LEVELS.get(types[top.id]) != EPIC:
                     add("error", issue, f"does not belong to an epic: its top is #{top.number}, "
-                        f"a {types[top.id] or 'issue without a type'}")
+                        f"{describe(types[top.id])}")
+            if issue.parent_id and not parent:
+                add("warning", issue, "has a parent that was not read (pass its repository with --repo); "
+                    "the hierarchy checks skip it")
             if depth(issue) > MAX_DEPTH:
                 add("error", issue, f"sits {depth(issue)} levels deep; the standard allows {MAX_DEPTH}")
 
-            if level == FEATURE and not WIKI_REFERENCE.search(issue.body):
+            if level == FEATURE and not WIKI_REFERENCE.search(prose(issue.body)):
                 add("error" if require_wiki else "warning", issue,
                     "is a Feature that names no wiki page (a `Wiki: <page>` line)")
 
             if level == EPIC:
-                standing = bool(STANDING_MARKER.search(issue.body))
-                if not ACCEPTANCE_HEADING.search(issue.body) and not standing:
+                text = prose(issue.body)
+                standing = bool(STANDING_MARKER.search(text))
+                if not ACCEPTANCE_HEADING.search(text) and not standing:
                     add("error", issue, "is an epic without acceptance criteria "
                         "(an `## Acceptance Criteria` section, or a `Standing: yes` line)")
-                kids = children.get(issue.id, [])
+                kids = descendants(issue)
                 if not kids:
                     add("warning", issue, "is an epic without sub-issues")
                 elif not any(kid.open for kid in kids) and not standing:
@@ -226,7 +250,7 @@ def check(issues, require_wiki=False, exempt_labels=()):
                     continue
                 add("error", issue, f"writes `{relation} #{number}` in prose; "
                     f"record it as a native blocked-by link")
-        elif level == EPIC and any(kid.open for kid in children.get(issue.id, [])):
+        elif level == EPIC and any(kid.open for kid in descendants(issue)):
             add("error", issue, "is a closed epic with open sub-issues")
     return findings
 
@@ -253,7 +277,11 @@ def main():
     tracker.utf8_output()
     issues = []
     try:
-        for repo in args.repo or [tracker.default_repo()]:
+        repos = args.repo or [tracker.default_repo()]
+        for repo in repos:
+            if not REPO_NAME.fullmatch(repo):
+                raise ApiError(f"--repo {repo!r} is not <owner>/<name>")
+        for repo in repos:
             issues += load_issues(repo)
     except (ApiError, SystemExit) as error:
         print(f"could not read the issues: {error.code if isinstance(error, SystemExit) else error}",

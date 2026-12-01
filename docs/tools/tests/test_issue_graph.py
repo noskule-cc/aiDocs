@@ -1,4 +1,5 @@
 import io
+import itertools
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -6,6 +7,10 @@ from unittest import mock
 from loader import load
 
 ig = load("issue-graph.py")
+
+
+def graph(text):
+    return f"```mermaid\n{text}\n```"
 
 
 def node(number, state="OPEN", blocked_by=(), children=None, title=None, repo="acme/app", more_blockers=False,
@@ -70,38 +75,110 @@ class CrossRepository(unittest.TestCase):
         self.assertNotIn("outside this epic", text)
 
 
+REAL = f"{ig.START}\n```mermaid\nold\n```\n{ig.END}"
+SECTION = f"{ig.START}\n{graph('G')}\n{ig.END}"
+
+
 class Splice(unittest.TestCase):
+    def assertRefused(self, body):
+        with self.assertRaisesRegex(ValueError, r"without the comment brackets \(work-graph:start\)", msg=repr(body)):
+            ig.splice(body, graph("G"))
+
     def test_appends_then_replaces_in_place_and_a_rerun_changes_nothing(self):
-        first = ig.splice("Intro\n", "GRAPH 1")
-        self.assertEqual(first, f"Intro\n\n{ig.START}\nGRAPH 1\n{ig.END}\n")
-        second = ig.splice(first + "\nTail\n", "GRAPH 2")
-        self.assertEqual(second, f"Intro\n\n{ig.START}\nGRAPH 2\n{ig.END}\n\nTail\n")
-        self.assertEqual(ig.splice(second, "GRAPH 2"), second)
+        first = ig.splice("Intro\n", graph("1"))
+        self.assertEqual(first, f"Intro\n\n{ig.START}\n{graph('1')}\n{ig.END}\n")
+        second = ig.splice(first + "\nTail\n", graph("2"))
+        self.assertEqual(second, f"Intro\n\n{ig.START}\n{graph('2')}\n{ig.END}\n\nTail\n")
+        self.assertEqual(ig.splice(second, graph("2")), second)
 
-    def test_start_without_end_is_refused_so_notes_after_it_survive(self):
-        body = f"Intro\n{ig.START}\nold graph\n\nMy notes\n"
-        with self.assertRaisesRegex(ValueError, "1 start and 0 end"):
-            ig.splice(body, "G")
+    def test_an_empty_body_gets_only_the_section(self):
+        for body in ("", "\n\n"):
+            self.assertEqual(ig.splice(body, graph("G")), SECTION + "\n")
 
-    def test_end_without_start_and_reversed_markers_are_refused(self):
-        for body in (f"a\n{ig.END}\n", f"a\n{ig.END}\nmiddle\n{ig.START}\n"):
-            with self.assertRaises(ValueError):
-                ig.splice(body, "G")
+    def test_markers_named_without_brackets_are_text(self):
+        body = "Write work-graph:start and `work-graph:end` around the graph.\n"
+        self.assertEqual(ig.splice(body, graph("G")), body + "\n" + SECTION + "\n")
+        self.assertEqual(ig.splice(body + REAL + "\n", graph("G")), body + SECTION + "\n")
 
-    def test_two_pairs_with_text_between_are_refused(self):
-        body = f"{ig.START}\nA\n{ig.END}\nMy notes\n{ig.START}\nB\n{ig.END}\n"
-        with self.assertRaisesRegex(ValueError, "2 start and 2 end"):
-            ig.splice(body, "G")
+    def test_broken_marker_counts_are_refused_so_notes_after_them_survive(self):
+        for body in (f"Intro\n{ig.START}\nold graph\n\nMy notes\n", f"a\n{ig.END}\n", f"{REAL}\nMy notes\n{REAL}\n"):
+            self.assertRefused(body)
 
-    def test_text_after_the_end_marker_survives(self):
-        body = f"Intro\n{ig.START}\nold\n{ig.END}\nMy notes\n"
-        self.assertEqual(ig.splice(body, "G"), f"Intro\n{ig.START}\nG\n{ig.END}\nMy notes\n")
+    def test_reversed_markers_and_a_section_without_a_graph_are_refused(self):
+        for body in (f"a\n{ig.END}\nmiddle\n{ig.START}\n", f"{ig.START}\nmy own notes\n{ig.END}\n"):
+            self.assertRefused(body)
+
+    def test_markers_quoted_with_brackets_are_refused_wherever_they_are(self):
+        # The bodies the reviews of this PR found, each a different code shape.
+        quoted_pairs = [
+            f"Write `{ig.START}` and ``{ig.END}`` around the graph.\n",
+            f"Example:\n\n    {ig.START}\n    {ig.END}\n",
+            f"> {ig.START}\n> {ig.END}\n",
+            f"~~~\n{ig.START}\n{ig.END}\n~~~\n",
+            f"```\n~~~\n{ig.START}\n{ig.END}\n```\n",
+            f"````\n```\n{ig.START}\n{ig.END}\n````\n",
+        ]
+        for quoted in quoted_pairs:
+            self.assertRefused(quoted)
+            self.assertRefused(f"Intro\n{REAL}\n\nHow it works:\n{quoted}")
+            self.assertRefused(f"{quoted}\n{REAL}\n")
+        self.assertRefused(f"Use ``{ig.START}`` as the start.\n{REAL}\nTail\n")
+        self.assertRefused(f"Write ``{ig.START}`` first.\n```\nnotes\n{REAL}\nTail\n")
+        self.assertRefused(f"```\nstray\n````\nexample\n````\n{REAL}\n````\n{ig.START}\n{ig.END}\n````\n")
+        self.assertRefused(f"notes\n```\n```\n{ig.START}\n{ig.END}\n```\n```\n")
+
+    def test_a_fence_in_a_list_item_does_not_expose_a_quoted_example(self):
+        # Re-review of 07ed1d5, finding 1: the item's indented closer shifted every later fence.
+        body = (f"- step one:\n  ```\n  code\n  ```\n{REAL}\n\n````\n{ig.START}\n```mermaid\nexample\n```\n"
+                f"{ig.END}\n````\n")
+        self.assertRefused(body)
+
+    def test_unicode_line_breaks_do_not_make_a_marker_line(self):
+        # Re-review of 07ed1d5, finding 2: splitlines() broke lines where GitHub does not.
+        for brk in ("\u0085", " ", " ", "\f", "\v", "\x1c", "\r"):
+            self.assertRefused(f"Intro{brk}{REAL}\n")
+            self.assertRefused(f"{REAL}\n````{brk}{ig.START}{brk}{ig.END}{brk}````\n")
+            body = f"a{brk}b\n{REAL}\nc{brk}d\n"
+            self.assertEqual(ig.splice(body, graph("G")), f"a{brk}b\n{SECTION}\nc{brk}d\n")
+
+    def test_fences_around_the_section_are_left_alone(self):
+        # Fence shapes the earlier rounds refused or misread: no fence is parsed now.
+        for before, after in (("Intro\n~~~\nnotes\n", "Tail\n"), ("Intro\n", "Tail\n```\n"),
+                              ("Intro\n    ```\n", "    ```\n"), ("- item\n  ```\n", "")):
+            body = f"{before}{REAL}\n{after}"
+            self.assertEqual(ig.splice(body, graph("G")), f"{before}{SECTION}\n{after}")
+
+    def test_a_marker_line_ending_in_a_carriage_return_is_a_marker(self):
+        body = f"Intro\r\n{ig.START}\r\n```mermaid\r\nold\r\n```\r\n{ig.END}\r\nTail\r\n"
+        self.assertEqual(ig.splice(body, graph("G")), f"Intro\r\n{SECTION}\r\nTail\r\n")
+
+    def test_any_body_is_refused_or_changed_only_between_the_real_markers(self):
+        plain = ["notes", "```", "~~~", "````", "- ```", "  ```", "- item\n  ```\n  code\n  ```", "Use `` ` ``.",
+                 "a b", "c\u0085d\fe", "Name work-graph:start and work-graph:end."]
+        quoted = [f"Write ``{ig.START}`` and `{ig.END}`.", f"    {ig.START}\n    {ig.END}",
+                  f"- ```\n  ```\n````\n{ig.START}\n{ig.END}\n````", f"x {ig.START}", f"~~~\n{ig.END}\n~~~",
+                  ig.START, ig.END]
+        written = 0
+        for before in itertools.product(plain + quoted, repeat=2):
+            for after in itertools.product(plain + quoted, repeat=2):
+                for parts in ((*before, *after), (*before, REAL, *after)):
+                    body = "\n".join(parts) + "\n"
+                    if any(piece in quoted for piece in parts):
+                        self.assertRefused(body)
+                        continue
+                    if REAL in parts:
+                        expected = "\n".join((*before, SECTION, *after)) + "\n"
+                    else:
+                        expected = body + "\n" + SECTION + "\n"
+                    self.assertEqual(ig.splice(body, graph("G")), expected, repr(body))
+                    written += 1
+        self.assertGreater(written, 20000)
 
 
 class Run(unittest.TestCase):
     def run_main(self, argv, issue, out=None):
         out = out or io.StringIO()
-        with mock.patch.object(ig.tracker, "gh_graphql", return_value={"repository": {"issue": issue}}), \
+        with mock.patch.object(ig.tracker, "gh_graphql", return_value={"repository": {"issue": issue}}) as graphql, \
                 mock.patch.object(ig.subprocess, "run") as run, \
                 mock.patch("sys.argv", ["issue-graph.py", *argv]), redirect_stdout(out), \
                 redirect_stderr(io.StringIO()) as err:
@@ -109,7 +186,7 @@ class Run(unittest.TestCase):
             try:
                 code = ig.main()
             finally:
-                self.run, self.err = run, err.getvalue()
+                self.run, self.graphql, self.err = run, graphql, err.getvalue()
         return code, getattr(out, "getvalue", str)(), run
 
     def test_default_prints_and_does_not_edit_the_issue(self):
@@ -129,9 +206,38 @@ class Run(unittest.TestCase):
 
     def test_write_refuses_broken_markers_and_edits_nothing(self):
         body = f"Intro\n{ig.START}\nold\n\nMy notes\n"
-        with self.assertRaisesRegex(SystemExit, "1 start and 0 end"):
-            self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2), body=body))
-        self.run.assert_not_called()
+        code, _, run = self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2), body=body))
+        self.assertEqual(code, 2)
+        self.assertIn("1 start and 0 end", self.err)
+        run.assert_not_called()
+
+    def test_a_body_with_crlf_from_a_web_edit_is_not_edited_again(self):
+        _, _, run = self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2)))
+        crlf = run.call_args.kwargs["input"].replace("\n", "\r\n")
+        _, out, run = self.run_main(["1", "--repo", "acme/app", "--write"], epic(node(2), body=crlf))
+        self.assertIn("already current", out)
+        run.assert_not_called()
+
+    def test_a_read_failure_exits_2(self):
+        with mock.patch.object(ig.tracker, "gh_graphql", side_effect=SystemExit("gh api graphql failed: HTTP 502")), \
+                mock.patch("sys.argv", ["issue-graph.py", "1", "--repo", "acme/app"]), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            code = ig.main()
+        self.assertEqual(code, 2)
+        self.assertIn("HTTP 502", err.getvalue())
+
+    def test_an_epic_that_does_not_exist_exits_2(self):
+        code, _, _ = self.run_main(["9", "--repo", "acme/app"], None)
+        self.assertEqual(code, 2)
+        self.assertIn("acme/app#9 not found", self.err)
+
+    def test_a_repo_without_an_owner_exits_2_before_gh_is_called(self):
+        code, out, run = self.run_main(["1", "--repo", "app"], epic())
+        self.assertEqual(code, 2)
+        self.assertEqual(self.err.strip(), "--repo 'app' is not <owner>/<name>")
+        self.assertEqual(out, "")
+        run.assert_not_called()
+        self.graphql.assert_not_called()
 
     def test_output_survives_a_cp1252_redirect(self):
         raw = io.BytesIO()
@@ -146,9 +252,10 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("acme/app#2", self.err)
         for issue in (cut_blockers, epic(node(2), more_children=True)):
-            with self.assertRaisesRegex(SystemExit, "incomplete"):
-                self.run_main(["1", "--repo", "acme/app", "--write"], issue)
-            self.run.assert_not_called()
+            code, _, run = self.run_main(["1", "--repo", "acme/app", "--write"], issue)
+            self.assertEqual(code, 2)
+            self.assertIn("incomplete", self.err)
+            run.assert_not_called()
 
 
 if __name__ == "__main__":

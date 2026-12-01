@@ -159,17 +159,17 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 
 ## Issue script
 
-`python docs/tools/check-issues.py [--repo <owner>/<name> ...]` reads the issues over the API (no board needed; repeat `--repo` for a project spanning repositories) and exits 1 on:
+`python docs/tools/check-issues.py [--repo <owner>/<name> ...]` reads the issues over the API (no board needed; repeat `--repo` for a project spanning repositories) and exits 2 when it could not read the issues (an unreadable API, a repository not found, a `--repo` that is not `<owner>/<name>`) and exits 1 on:
 
 - an issue without a type, with an unknown or conflicting one, or without a feature label (an epic without one only warns; more than two labels warns)
 - a non-bug without a parent, an epic with a parent, a feature under anything but an epic, an issue whose parent chain does not end at an epic, nesting deeper than three levels
-- an epic without acceptance criteria (and without a `Standing: yes` line); a closed epic with open sub-issues; it warns when every sub-issue of an open epic is closed, or when it has none
+- an epic without acceptance criteria (and without a `Standing: yes` line; code and comments do not count for either); a closed epic with open sub-issues at any depth; it warns when every sub-issue of an open epic, at any depth, is closed, or when it has none, and when an issue's parent is in a repository that was not read
 - "Depends on #n" / "Blocked by #n" / "Blocks #n" in prose with no native link (code and comments are ignored)
 - a Feature naming no wiki page: a warning, an error with `--require-wiki`
 
 Issue state is not in any diff, so it is not a `/maintain change` job: the `issue-writer` agent runs it after creating issues, and `/maintain full` runs it at cycle end.
 
-`python docs/tools/issue-graph.py <epic> [--repo <owner>/<name>] [--write]` renders the epic's sub-issues and their blocked-by links as a Mermaid flowchart (feature groups its tasks; arrow: blocker to blocked). `--write` puts it into the epic's body between `<!-- work-graph:start -->` and `<!-- work-graph:end -->`, replacing the previous one; never draw it by hand. Rerun it after the links change.
+`python docs/tools/issue-graph.py <epic> [--repo <owner>/<name>] [--write]` renders the epic's sub-issues and their blocked-by links as a Mermaid flowchart (feature groups its tasks; arrow: blocker to blocked). `--write` puts it into the epic's body between two marker lines, the HTML comments work-graph:start and work-graph:end, replacing the previous graph; never draw it by hand. `--write` changes nothing outside the markers. It does not parse Markdown, so it refuses whenever a full marker comment occurs anywhere else in the body, code included. In a body without a real section, a whole section quoted at column 0 is taken for the real one. To write about the markers in an issue, name them without the comment brackets, as `work-graph:start`. Rerun it after the links change. It exits 2, like `check-issues.py`, when it could not finish (GitHub unreadable, epic not found, `--write` refused).
 
 ## IDs
 

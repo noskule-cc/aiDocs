@@ -61,14 +61,14 @@ Board rules from `issue-tracker.md` that a script can verify: closed but not Don
 The issue hierarchy of `issue-tracker.md` that a script can verify: type and level, feature labels, parents, epics with acceptance criteria, order written in prose instead of native "blocked by", the wiki page of a Feature. Delete this row and section when the project does not track work in GitHub issues.
 
 1. Run `python docs/tools/check-issues.py --repo <owner>/<name>` (needs a logged-in `gh`; repeat `--repo` for each repository of the project)
-2. Exit code non-zero on errors; fix each in the issue, warnings are judgment calls (a closed-out epic is proposed to the owner, never closed by the agent)
+2. Exit 0: no errors (warnings never fail); exit 1: errors found, fix each in the issue, warnings are judgment calls (a closed-out epic is proposed to the owner, never closed by the agent); exit 2: GitHub could not be read, so the run says nothing about the issues
 
 ### Issue graph
 
 Regenerates the Mermaid work graph in an epic's body from its sub-issues and "blocked by" links. Delete this row and section together with Check issues.
 
 1. Find the open epics whose links changed (the Epics view), run `python docs/tools/issue-graph.py <epic> --repo <owner>/<name> --write` for each
-2. Output: "written" or "already current"; the graph is never edited by hand
+2. Output: "written" or "already current"; the graph is never edited by hand. Exit 0: printed or written; exit 2: not finished (GitHub unreadable, epic or repository not found, or `--write` refused because of a cut-off graph or broken markers), nothing was changed. Broken markers means a full marker comment is missing, repeated, quoted in the body, or not on a line of its own; the message says which. Fix the body by hand, naming any quoted marker without its comment brackets, and rerun. It never exits 1
 
 ### Verification map
 
