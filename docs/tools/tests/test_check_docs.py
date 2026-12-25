@@ -343,6 +343,21 @@ class SeededDefectTest(unittest.TestCase):
         self.repo.write("README.md", "[x](src/app.py#L10)\n")
         self.assertEqual(self.repo.check(), (0, [], []))
 
+    def test_unregistered_active_skill_is_an_error(self):
+        self.repo.write(".claude/skills/stray/SKILL.md", "# Stray\n")
+        code, errors, _ = self.repo.check()
+        self.assertEqual(code, 1)
+        self.assertReported(errors, ".claude/skills/stray", "active skill",
+                            "not listed")
+
+    def test_unregistered_template_skill_is_an_error(self):
+        self.repo.manifest["fixed"].append(".claude/skills/stray/SKILL.md.template")
+        self.repo.write(".claude/skills/stray/SKILL.md.template", "# Stray\n",
+                        listed=False)
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, ".claude/skills/stray", "template skill",
+                            "not listed")
+
 
 if __name__ == "__main__":
     unittest.main()
