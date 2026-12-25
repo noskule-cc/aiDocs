@@ -235,11 +235,11 @@ def check_registration(root: Path, docs: Path):
     if skills_dir.is_dir():
         for skill in skills_dir.glob("*/SKILL.md"):
             if skill.parent.name not in text:
-                warn(f".claude/skills/{skill.parent.name}: active skill not "
+                error(f".claude/skills/{skill.parent.name}: active skill not "
                      f"listed in {reg_name}")
         for skill in skills_dir.glob("*/SKILL.md.template"):
             if skill.parent.name not in text:
-                warn(f".claude/skills/{skill.parent.name}: template skill "
+                error(f".claude/skills/{skill.parent.name}: template skill "
                      f"not listed in {reg_name}")
 
 
