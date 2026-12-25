@@ -10,8 +10,8 @@ Types, labels, and project fields are discoverable via the GitHub API. These rul
 2. **Use labels** for the feature area the issue touches ([Labels](#labels))
 3. **Label the feature, not the data.** Most issues need one label
 4. **Use the sub-issue feature** to link children to their parent; the [hierarchy](#hierarchy) says which type sits where
-5. **Add every issue to the project**
-6. **Set Status** to Backlog unless otherwise stated
+5. **Add every issue to the project**, when the project has a board
+6. **Set Status** to Backlog on the board unless otherwise stated
 7. **Link prerequisites** with GitHub's native "blocked by" relation, never in prose — "what's next", the roadmap and the epic's work graph are built from it
 8. **Title format** — imperative verb + concise description. An epic's title names its area ("Backup & Restore"), with no "Epic:" prefix: the Epic type marks it
 9. **Link PRs to issues** — `Closes #N` only when the PR leaves nothing owed; when a manual test is still owed it says `Part of #N`, so the issue stays open in Test until the test passes
@@ -26,7 +26,7 @@ Two structures meet in an issue. The **product** (what the system is: the wiki, 
 
 | Level | Types | Is | Closes when |
 |-------|-------|----|-------------|
-| **Epic** | Epic | a deliverable increment (an MVP, "iOS port phase 1"); may span several features | its last sub-issue closes, and the owner agrees (rule 5) |
+| **Epic** | Epic | a deliverable increment (an MVP, "iOS port phase 1"); may span several features | its last sub-issue closes, and the owner agrees ("An epic is never a standing section") |
 | **Feature** | Feature, Story | one user-visible change; names the wiki page it changes | the page is updated and its acceptance scenarios pass |
 | **Task** | Task, Bug, Spike, Refactor, Documentation, Idea | one PR-sized unit | its PR merges |
 

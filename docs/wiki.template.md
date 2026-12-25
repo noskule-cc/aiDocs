@@ -29,6 +29,10 @@ git add . && git commit -m "docs: Update feature X"
 git push
 ```
 
+## No Wiki
+
+A project without a wiki keeps this file. It replaces Location and Usage with one line that names the in-repo home for what the wiki would hold, discoveries included: a doc (`development.md`) or a folder (`docs/runbooks/`). Where the standard says "the wiki", it means that home. A project with a wiki deletes this section.
+
 ## Content Guidelines
 
 See [DOCUMENTATION_GUIDELINES.md](DOCUMENTATION_GUIDELINES.md) for what belongs in the wiki vs /docs folder.

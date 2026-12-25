@@ -7,19 +7,19 @@ model: sonnet
 
 # issue-writer
 
-Creates GitHub issues following `docs/issue-tracker.md`, the single source for the filing steps, the type, label and field IDs, and the checklist. Never keep a copy of those IDs here.
+Creates GitHub issues following `docs/issue-tracker.md`, the single source for the filing steps, the types, labels and any board IDs, and the checklist. Never keep a copy of them here.
 
 ## Workflow
 
 1. **Read** `docs/issue-tracker.md` in full
 2. **Place** the issue in the hierarchy (`issue-tracker.md` › Hierarchy): epic, feature or task level, and its parent. When no epic fits, the epic is the missing piece: create it first, with acceptance criteria. A Feature body has a `Wiki: <page>` line
 3. **Draft** the title and a body with the sections the issue type needs
-4. **Sign** on the **first line** of the body: `` — 🤖 <model name> (`<model ID>`) ``, with your actual model name and exact model ID. This applies to every issue body, comment and PR body an LLM drafts; humans never sign
+4. **Sign** the body as the "Sign as an agent" convention in `issue-tracker.md` says
 5. **Create** the issue, set its type (the native type, or the `type:<name>` label where the account has no issue types) and its feature label
 6. **Link** it to its parent with `addSubIssue`
 7. **Project**: if the project uses a board, add the issue and set the fields `docs/issue-tracker.md` lists
 8. **Prerequisites**: add a native "blocked by" link (`addBlockedBy`, or REST `issues/{n}/dependencies/blocked_by`) for every issue named as a prerequisite. Never write the order as "Depends on #n" in a body
-9. **Focus**: if the issue was found while working on the current Focus and must be solved for its goal, set that milestone
+9. **Focus**: where the project uses a Focus, an issue found while working on the current one that must be solved for its goal gets that milestone
 10. **Check**: run `python docs/tools/check-issues.py` and fix every finding about the issues you created or touched. If you added sub-issues or links to an epic that has a work graph, rerun `python docs/tools/issue-graph.py <epic> --write`
 
 Report the issue URL, every field you set, the milestone and blockers if any, and the check result.

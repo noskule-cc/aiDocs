@@ -40,7 +40,7 @@ Read these **when you reach that situation**, not upfront:
 
 ## Before Opening a PR
 
-aiDocs prescribes no development workflow — how work is organised, reviewed, tested and shipped belongs to the project's method stack (listed in [skills-and-agents.md](skills-and-agents.md), if one is installed). Whatever drives the task, these must be true before a PR opens:
+aiDocs prescribes no development workflow — how work is organised, reviewed, tested and shipped belongs to the project's method stack (listed in [skills-and-agents.md](skills-and-agents.md), if one is installed). Whatever drives the task, these must be true before a PR opens. "The wiki" is the home `wiki.md` names, an in-repo doc or folder when the project has no wiki.
 
 - **Discoveries captured** — reusable technical knowledge from the session (API quirks, workarounds, how external systems actually behave) is on the wiki
 - **Docs updated** — `changelog.md`, plus docs and wiki per [DOCUMENTATION_GUIDELINES.md](DOCUMENTATION_GUIDELINES.md), with the Information Minimalism test applied
