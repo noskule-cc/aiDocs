@@ -246,6 +246,22 @@ class SeededDefectTest(unittest.TestCase):
         self.assertReported(errors, "docs/NEW_DOC.md", "not listed in")
         self.assertReported(warnings, "docs/NEW_DOC.md", "orphan")
 
+    def test_miscased_link_to_an_existing_file_is_a_casing_error(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](guide.md)\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/GUIDE.md:3", "'guide.md'",
+                            "differs in casing")
+        self.assertFalse(any("broken link" in e for e in errors))
+
+    def test_miscased_directory_in_a_link_is_a_casing_error(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](../DOCS/INDEX.md)\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "differs in casing")
+
+    def test_link_outside_the_repo_is_skipped(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](../../wiki/Page)\n")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
 
 if __name__ == "__main__":
     unittest.main()

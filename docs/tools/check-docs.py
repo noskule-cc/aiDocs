@@ -11,6 +11,7 @@ Usage: python docs/tools/check-docs.py [--root <repo-root>]
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -51,17 +52,25 @@ def warn(msg):
     warnings.append(msg)
 
 
-def exists_cased(path: Path) -> bool:
-    """True if path exists with exactly this casing (NTFS hides case bugs
-    that break on Linux CI)."""
-    if not path.exists():
-        return False
-    cur = path
-    while cur != cur.parent:
-        if cur.name not in [p.name for p in cur.parent.iterdir()]:
-            return False
-        cur = cur.parent
-    return True
+def find_cased(root: Path, parts):
+    """Walk parts down from root, matching each name case-insensitively.
+    Returns (path on disk or None, True if every part matched exactly).
+    Works the same on every file system, so a miscased link is a casing
+    error on Linux too."""
+    cur, exact = root, True
+    for part in parts:
+        try:
+            names = os.listdir(cur)
+        except OSError:
+            return None, exact
+        if part in names:
+            cur = cur / part
+            continue
+        hits = [n for n in names if n.lower() == part.lower()]
+        if not hits:
+            return None, exact
+        cur, exact = cur / hits[0], False
+    return cur, exact
 
 
 def rel(root: Path, p: Path) -> str:
@@ -109,16 +118,17 @@ def check_links(root: Path, docs: Path, per_project: set):
                 target = target.split("#")[0]
                 if not target:
                     continue
-                dest = (md.parent / target).resolve()
                 where = f"{rel(root, md)}:{lineno}"
+                dest = Path(os.path.normpath(md.parent / target))
                 if not dest.is_relative_to(root):
                     continue  # outside the repo (e.g. ../../wiki GitHub URL)
+                found, exact = find_cased(root, dest.relative_to(root).parts)
                 try:
-                    dest_rel = rel(docs, dest)
+                    dest_rel = rel(docs, found or dest)
                 except ValueError:
                     dest_rel = None  # points outside docs/ (e.g. ../SECURITY.md)
-                if dest.exists():
-                    if not exists_cased(dest):
+                if found:
+                    if not exact:
                         error(f"{where}: link '{target}' differs in casing "
                               f"from the file on disk")
                     if dest_rel:
