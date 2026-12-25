@@ -64,6 +64,10 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 **tools/standard-set.json** - The shipped files by class (fixed, templates, per-project); `check-docs.py` reads it
 
+**tools/docs-lint.yml** - GitHub workflow: runs `check-docs.py` on every pull request and on push to the default branch
+
+- Copied to `.github/workflows/` by `/setup`; the copy is project-owned
+
 **tools/tracker-in-progress.yml** - GitHub workflow: the first push of `<type>/<N>-<slug>` moves #N to In Progress, its PR to Review
 
 - Copied to `.github/workflows/`; needs the `TRACKER_PROJECT` variable and a `PROJECT_TOKEN` secret

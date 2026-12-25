@@ -17,6 +17,8 @@ Every shipped file classifies into exactly one of:
 | **Upstream-owned** | UPPERCASE `.md` in `docs/` (incl. `README.md`), `*.template.md` / `*.template`, upstream-shipped files under `.claude/`, tool scripts and `docs/tools/standard-set.json` | apply changes |
 | **Project-owned** | Filled template copies (`issue-tracker.md`, `wiki.md`, `skills-and-agents.md`, `tools/jobs.md`, ...), `docs/project-index.md`, project's own docs/skills/agents, `docs/.aidocs-version` | never touch |
 
+**Workflow copies.** `docs/tools/tracker-in-progress.yml` and `docs/tools/docs-lint.yml` are upstream-owned, but the copies under `.github/workflows/` are project-owned. Never touch them. When either upstream file changed, say so in the report so the user can re-copy it.
+
 **Shipped-active skills** (e.g. `documentation`, `validate-docs`) are upstream-owned, but projects may customize them (platform wording, extra rules). That's allowed — the 3-way check below turns upstream changes to a customized skill into a conflict for manual merge instead of an overwrite. When the upstream change is a self-contained addition that the customization doesn't touch, merge it in by hand, keep every local line, and flag it in the report.
 
 ## Procedure
