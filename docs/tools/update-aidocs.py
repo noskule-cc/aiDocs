@@ -164,6 +164,9 @@ def build_plan(root, clone, new_ref, cd):
     if not raw:
         sys.exit(f"update-aidocs: {new_ref} in {clone} has no {MANIFEST}")
     manifest = json.loads(raw)
+    for path in listed(manifest) | set(manifest["templates"].values()):
+        if Path(path).is_absolute() or ".." in Path(path).parts:
+            sys.exit(f"update-aidocs: {MANIFEST} names a path outside the project: {path}")
     stamp = read_stamp(root)
     old_ref = rev(clone, stamp["commit"]) if stamp.get("commit") else None
     if not old_ref:

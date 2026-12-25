@@ -234,6 +234,13 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(plan["docs/GONE.md"]["action"], "delete")
         self.assertNotIn("docs/own.md", plan)
 
+    def test_manifest_path_outside_the_project_stops_the_run(self):
+        bad = commit(self.up, {}, manifest([*FIXED2, "../escape.md"], TEMPLATES2))
+        with self.assertRaises(SystemExit) as stop:
+            self.us.main(["apply", "--root", str(self.root), "--clone", str(self.up), "--new", bad])
+        self.assertIn("outside the project", str(stop.exception))
+        self.assertFalse((self.root.parent / "escape.md").exists())
+
 
 class NoOldManifestTest(unittest.TestCase):
     def test_baseline_without_a_manifest_still_finds_the_removed_file(self):
