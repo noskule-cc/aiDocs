@@ -126,5 +126,126 @@ class StandardSetTest(unittest.TestCase):
         self.assertEqual(len(cd.errors), 1)
 
 
+SETUP_SKILL = ".claude/skills/setup/SKILL.md"
+REGISTRY = "docs/skills-and-agents.template.md"
+INDEX = "docs/INDEX.md"
+AGENTS_DOC = "docs/AGENTS.md"
+
+
+class Repo:
+    """A minimal valid standard repo in a temp directory. Each test adds its
+    one defect and states only that."""
+
+    def __init__(self, root):
+        self.root = root
+        self.manifest = {
+            "fixed": [MANIFEST_PATH], "per_project": ["docs/testing.md"],
+            "templates": {"docs/wiki.template.md": "docs/wiki.md",
+                          REGISTRY: "docs/skills-and-agents.md",
+                          "AGENTS.md.template": "AGENTS.md"}}
+        self.write(MANIFEST_PATH, "")
+        self.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
+                   "| When | Read |\n|---|---|\n| Docs | `INDEX.md` |\n"
+                   "| Tests | `testing.md` |\n")
+        self.write(INDEX, "# Index\n\n- [Guide](GUIDE.md)\n- wiki.md\n"
+                   "- skills-and-agents.md\n")
+        self.write("docs/GUIDE.md", "# Guide\n\n## Part\n")
+        self.write(SETUP_SKILL, "# Setup\n\nwiki, skills-and-agents.\n")
+        self.write(".claude/agents/helper.md", "# Helper\n")
+        self.write("docs/wiki.template.md", "# Wiki\n")
+        self.write(REGISTRY, "# Registry\n\nhelper.md, setup\n")
+        self.write("AGENTS.md.template", "# Agents\n")
+
+    def write(self, path, text, listed=True):
+        """Write a file. A shipped file is also added to the manifest."""
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        shipped = path.startswith(("docs/", ".claude/"))
+        if (listed and shipped and path != MANIFEST_PATH
+                and path not in self.manifest["templates"]
+                and not path.endswith(".template.md")):
+            self.manifest["fixed"].append(path)
+
+    def check(self):
+        """Run the checker. Returns (exit code, errors, warnings)."""
+        (self.root / MANIFEST_PATH).write_text(
+            json.dumps(self.manifest), encoding="utf-8")
+        cd, code, _ = run_main(self.root)
+        return code, cd.errors, cd.warnings
+
+
+class SeededDefectTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(Path(tmp.name))
+
+    def assertReported(self, messages, *parts):
+        self.assertTrue(any(all(p in m for p in parts) for m in messages),
+                        f"{parts} not in {messages}")
+
+    def test_minimal_valid_repo_has_no_findings(self):
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_broken_link_inside_docs_is_an_error(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](GONE.md)\n")
+        code, errors, _ = self.repo.check()
+        self.assertEqual(code, 1)
+        self.assertReported(errors, "docs/GUIDE.md:3", "broken link 'GONE.md'")
+
+    def test_link_to_missing_per_project_file_is_only_a_warning(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](testing.md)\n")
+        code, errors, warnings = self.repo.check()
+        self.assertEqual((code, errors), (0, []))
+        self.assertReported(warnings, "docs/GUIDE.md:3", "not created yet")
+
+    def test_template_missing_from_index_is_an_error(self):
+        self.repo.write(INDEX, "# Index\n\n- [Guide](GUIDE.md)\n"
+                        "- skills-and-agents.md\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/wiki.template.md", "docs/INDEX.md")
+
+    def test_template_missing_from_setup_skill_is_an_error(self):
+        self.repo.write(SETUP_SKILL, "# Setup\n\nskills-and-agents.\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/wiki.template.md", "setup skill")
+
+    def test_unregistered_agent_is_an_error(self):
+        self.repo.write(".claude/agents/stray.md", "# Stray\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, ".claude/agents/stray.md", "not listed")
+
+    def test_template_next_to_its_filled_copy_is_an_error(self):
+        self.repo.write("docs/wiki.md", "# Wiki\n", listed=False)
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/wiki.template.md",
+                            "coexists with its filled copy")
+
+    def test_deleted_fixed_doc_is_an_error(self):
+        (self.repo.root / "docs/GUIDE.md").unlink()
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/GUIDE.md", "missing from the tree")
+
+    def test_stale_feature_map_identifier_is_an_error(self):
+        self.repo.write("docs/feature-map.md", "# Map\n\n| Feature | Entry point |\n"
+                        "|---|---|\n| Login | `GhostHandler` |\n")
+        self.repo.write("src/app.py", "def real(): pass\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "feature-map.md:5", "'GhostHandler'")
+
+    def test_orphan_doc_is_a_warning(self):
+        self.repo.write("docs/LOST.md", "# Lost\n")
+        code, errors, warnings = self.repo.check()
+        self.assertEqual((code, errors), (0, []))
+        self.assertReported(warnings, "docs/LOST.md", "orphan")
+
+    def test_new_unreferenced_standard_doc_is_an_error(self):
+        self.repo.write("docs/NEW_DOC.md", "# New\n", listed=False)
+        _, errors, warnings = self.repo.check()
+        self.assertReported(errors, "docs/NEW_DOC.md", "not listed in")
+        self.assertReported(warnings, "docs/NEW_DOC.md", "orphan")
+
+
 if __name__ == "__main__":
     unittest.main()
