@@ -11,6 +11,7 @@ Guide the user through the complete initial setup of aiDocs in this project. Wor
 Check what already exists and skip questions that are already answered:
 
 - `docs/` copied? Git repo? GitHub remote?
+- `git check-ignore .claude docs` prints a path? Then git ignores that part of the install and it never ships to other clones. Stop and ask before going on
 - Which `*.template.md` files are still unfilled (placeholders like `[Your Project Name]`, `[Platform]`)?
 
 ## Step 1 — Interview
@@ -20,7 +21,7 @@ Ask in this order (skip what preflight already answered):
 1. **Project** — name and one-sentence description
 2. **Platform / tech stack** — language, framework, build tool, test runner
 3. **AI tools in use** — Claude Code, Copilot, Cursor, Codex? (decides which root wrapper templates to activate: `CLAUDE.md.template`, `.github/copilot-instructions.md.template`, `.cursorrules.template`, `AGENTS.md.template`. Root `AGENTS.md` is the agents.md-spec wrapper that Codex, Cursor and other tools read natively; no `CODEX.md` exists)
-4. **Wiki** — GitHub Wiki, docs folder, external (Confluence/Notion), or none
+4. **Wiki** — GitHub Wiki, docs folder, external (Confluence/Notion), or none. With none: which in-repo doc or folder holds discoveries?
 5. **Issue tracking** — GitHub Issues with a Projects v2 board (the Focus board model in `issue-tracker.md`), plain issues, or none. With a board: what do manual tests need (names the Human action test options)?
 6. **Testing** — test categories, commands, and which source paths map to which category (feeds `testing.md`)
 7. **Feature map** — is the codebase organized by feature folders (feature→code mapping obvious from structure → decline) or by layers (instantiate `feature-map`, see `docs/feature-map.template.md`)?
@@ -33,9 +34,9 @@ For each answer, make the corresponding change:
 
 - Ensure the root `README.md` states the project name and description — the fixed `docs/README.md` routes humans there
 - Instantiate templates by **renaming** them (drop the `.template` suffix): `architecture-rules`, `development`, `changelog`, `issue-tracker`, `wiki`, `skills-and-agents`, `tools/jobs`, plus `feature-map` and `tools/evals` when the user opted in — the template file must not remain next to its filled copy (the template lives upstream; `/update-aidocs` reports drift from there). Create `installation.md`, `testing.md`, `release.md` with real content, or decline them: no TODO stubs. `architecture-rules` can be declined too, when the project has no rules that pass the minimalism test. Delete shipped templates the project declines (e.g. `feature-map.template.md` and `tools/evals.template.md` when structure already reveals the mapping) and record each decline in the stamp (below)
-- Fill the instantiated `docs/wiki.md` with the chosen wiki location, or instantiate it with a "no wiki" note
+- Fill the instantiated `docs/wiki.md` with the chosen wiki location, or with no wiki, the in-repo home per its No Wiki section
 - Fill the Cycle-End Binding in the instantiated `docs/tools/jobs.md` with the chosen event
-- If using a Projects v2 board: create the Priority and Human action fields, set the built-in Status options to the columns in `issue-tracker.md`, then set and enable the workflows it names (new option IDs switch them off), and fill its IDs section (discover via `gh api graphql`). Copy `docs/tools/tracker-in-progress.yml` to `.github/workflows/`, set the repository variable `TRACKER_PROJECT`, and ask the user to store a board token as the secret `PROJECT_TOKEN` (steps in `issue-tracker.md` › Board script). Views cannot be created through the API: list them for the user to create by hand. The scripts read the board from that variable and the repository from the clone, so no job needs a project value. If plain issues: drop the Board section and note that in the instantiated `docs/issue-tracker.md`; with no `TRACKER_PROJECT` variable the Check tracker job does not apply. Either way, fill the Labels table (one label per product feature, mirroring the wiki sections). On a personal account (no issue types) create the `type:` labels of Hierarchy › Types without issue types in each repository
+- If using a Projects v2 board: create the Priority and Human action fields, set the built-in Status options to the columns in `issue-tracker.md`, then set and enable the workflows it names (new option IDs switch them off), and fill its IDs section (discover via `gh api graphql`). Copy `docs/tools/tracker-in-progress.yml` to `.github/workflows/`, set the repository variable `TRACKER_PROJECT`, and ask the user to store a board token as the secret `PROJECT_TOKEN` (steps in `issue-tracker.md` › Board script). Views cannot be created through the API: list them for the user to create by hand. The scripts read the board from that variable and the repository from the clone, so no job needs a project value. If plain issues: drop the Board and IDs sections and note that in the instantiated `docs/issue-tracker.md`; with no `TRACKER_PROJECT` variable the Check tracker job does not apply. Either way, fill the Labels table (one label per product feature, mirroring the wiki sections). On a personal account (no issue types) create the `type:` labels of Hierarchy › Types without issue types in each repository
 - If the project is on GitHub, offer the docs check in CI: copy `docs/tools/docs-lint.yml` to `.github/workflows/docs-lint.yml`. It runs `check-docs.py` on every pull request and on push to the default branch. If the project has no GitHub remote or declines, say that the check then runs only by hand
 - Activate the chosen root wrapper templates (rename, point them at `docs/AGENTS.md`)
 - Fill the Method Stack table in the instantiated `docs/skills-and-agents.md`
@@ -64,5 +65,6 @@ For each answer, make the corresponding change:
 
 - **Installs are additive** — when copying into an existing project (especially `.claude/`), never overwrite a file that already exists; report the collision and let the user decide
 - Never overwrite content the user already customized — ask first
-- Apply Information Minimalism (`docs/INFORMATION_MINIMALISM.md`) to everything you generate: stubs stay stubs until there is real content
+- **No live user** (a dispatched run): answer each question from the repository, take the stated defaults, and list every assumption in the PR or closing report
+- Apply Information Minimalism (`docs/INFORMATION_MINIMALISM.md`) to everything you generate: write real content or decline, never a stub
 - UPPERCASE files are the fixed standard — do not edit them during setup
