@@ -31,6 +31,8 @@ Every shipped file classifies into exactly one of:
    updated: YYYY-MM-DD
    ```
 
+   The stamp also holds a `declined:` line for each file the project chose not to have. The format is in the [setup skill](../setup/SKILL.md). Read these lines now: step 6 needs them.
+
 2. **No stamp? Reconstruct the baseline with the blob-history probe.** For each shipped file in the project, hash it EOL-normalized and search upstream history for that exact content:
 
    ```bash
@@ -56,6 +58,7 @@ Every shipped file classifies into exactly one of:
    | `docs/subagents/README.md` | replaced by `docs/CREATING_AGENTS.md` |
    | `docs/tools/code-index/` + `.claude/agents/code-analysis.md` | removed 2026-12: the tool imported modules that were never shipped, so it could not run. Delete both, plus the `code-analysis` row in the filled `skills-and-agents.md` and any generated `docs/code-index/` output. A project that repaired the tool for itself keeps its copy as project-owned |
    | filled `.github/copilot-instructions.md` that links `docs/AGENTS.md` | change the link target to `../docs/AGENTS.md`: the old target resolved to `.github/docs/AGENTS.md`, and `check-docs.py` now reports it as a broken link |
+   | decline notes kept as prose in `docs/project-index.md` (e.g. a "Standard Docs Not Instantiated" table) | one `declined: <path> \| <reason>` line per file in the stamp, using the path of the standard file. The prose table can then go: propose it, confirm with user. A note that names a file the standard no longer ships (e.g. `design-sync.md`) is not a decline: leave it |
    | root `CODEX.md` | superseded by root `AGENTS.md` (agents.md spec — read natively by Codex, Cursor and others) |
    | `docs/tools/jobs.md` without trigger classes (pre-2026-08 format) | rebuild in the trigger-class format from `docs/tools/jobs.template.md` (per-change / cycle-end column, Cycle-End Binding), preserving the project's own jobs — confirm with user. Not a mere drift notice: `/maintain` cannot dispatch without this format |
    | `.claude/agents/agent-name.template.md` | rename to `.claude/agents/agent-name.md.template` — the `.md` ending made Claude Code load the blueprint as a live agent |
@@ -68,14 +71,14 @@ Every shipped file classifies into exactly one of:
 6. **Apply, with 3-way safety** — for each upstream-owned change, compare the project copy against the OLD upstream version **ignoring line endings and trailing whitespace** (`diff --strip-trailing-cr -Z`); formatting-only drift is not a conflict:
    - Project copy matches old upstream → apply silently (copy new file / delete removed file)
    - Project copy genuinely differs → **conflict**: show both diffs (their local change, the upstream change), ask before touching
-   - File doesn't exist locally → add it, **except**: never add a `*.template.md` / `*.template` whose filled equivalent exists (templates are instantiate-and-delete; drift is diffed from the upstream clone), and never re-add a file the project deliberately deleted (check the project's git history when unsure)
+   - File doesn't exist locally → add it, **except**: never add a `*.template.md` / `*.template` whose filled equivalent exists or is declined (templates are instantiate-and-delete; drift is diffed from the upstream clone), and never re-add a file the stamp declines. A stamp without `declined:` lines is the old format: fall back to the project's git history when a missing file may have been deleted on purpose. When the user declines a newly added file, write its `declined:` line, with the reason, to the stamp
    - **`.claude/` is strictly additive**: never overwrite an existing file that differs — always confirm first
 
 7. **Notify on template drift** — when a `*.template.md` changed upstream and the project has a filled copy, don't touch the copy; report the template's upstream old→new diff (from the clone — the template is not present in the project) so the user can port relevant changes manually.
 
 8. **Verify** — run `python docs/tools/check-docs.py`; fix errors the update introduced before proceeding.
 
-9. **Stamp and report** — write the new commit to `docs/.aidocs-version`, then summarize: updated / added / deleted / skipped (project-owned) / conflicts / template-drift notices. Recommend `/maintain full` — it surfaces the judgment-level drift (stale filled copies, unported template changes) that the update deliberately cannot touch.
+9. **Stamp and report** — write the new commit to `docs/.aidocs-version` and keep its `declined:` lines, then summarize: updated / added / deleted / skipped (project-owned) / conflicts / template-drift notices. Recommend `/maintain full` — it surfaces the judgment-level drift (stale filled copies, unported template changes) that the update deliberately cannot touch.
 
 ## Method-layer retirement
 

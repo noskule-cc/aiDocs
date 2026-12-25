@@ -108,6 +108,34 @@ def per_project_names(manifest) -> set:
             if n.startswith("docs/")}
 
 
+def load_declines(root: Path, manifest) -> dict:
+    """Files this project declined: path -> reason, from the `declined:` lines
+    of the stamp (issue #45). A line is `declined: <path> | <reason>`. The path
+    is one the standard knows. Every bad line is reported and left out. Without
+    a stamp (the standard repo) nothing is declined."""
+    try:
+        text = (root / STAMP).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    known = set(manifest["fixed"]) | per_project_paths(manifest)
+    declines = {}
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.startswith("declined:"):
+            continue
+        where = f"{STAMP}:{lineno}"
+        path, _, reason = line.removeprefix("declined:").partition("|")
+        path, reason = path.strip(), reason.strip()
+        if not path or not reason:
+            error(f"{where}: declined line needs a path and a reason, as "
+                  f"'declined: <path> | <reason>'")
+        elif path not in known:
+            error(f"{where}: declined path '{path}' is not in the standard "
+                  f"set ({MANIFEST})")
+        else:
+            declines[path] = reason
+    return declines
+
+
 def link_sources(root: Path, manifest):
     """(file, directory it sits in after /setup) for every file whose links
     are checked: docs/, .claude/, the root files and the wrapper templates."""
@@ -156,7 +184,7 @@ def anchors_of(path: Path) -> set:
     return found
 
 
-def check_links(root: Path, manifest):
+def check_links(root: Path, manifest, declines):
     """Every relative link resolves, with exact casing. Returns the docs
     pages that something links to."""
     docs = root / "docs"
@@ -195,6 +223,8 @@ def check_links(root: Path, manifest):
                         if unquote(anchor).lower() not in anchors[found]:
                             error(f"{where}: anchor '#{anchor}' not found in "
                                   f"{rel(root, found)}")
+                elif rel(root, dest) in declines:
+                    pass  # the project chose not to have this file
                 elif rel(root, dest) in per_project:
                     warn(f"{where}: '{target}' not created yet "
                          f"(standardized per-project file - run /setup)")
@@ -316,13 +346,14 @@ def check_standard_references(root: Path, manifest):
             error(f"{tpl}: '{stem}' not referenced in the setup skill")
 
 
-def check_situational_table(root: Path, docs: Path, manifest):
+def check_situational_table(root: Path, docs: Path, manifest, declines):
     """A backticked .md path in the docs/AGENTS.md situational table names a
     file that exists or one /setup creates. Only that table is checked."""
     agents = docs / "AGENTS.md"
     if not agents.is_file():
         return
-    names = per_project_names(manifest)
+    names = per_project_names(manifest) | {
+        n.removeprefix("docs/") for n in declines if n.startswith("docs/")}
     in_section = False
     for lineno, line in enumerate(
             agents.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
@@ -372,18 +403,33 @@ def shipped_files(root: Path) -> set:
                 and p.count("/") == 1)}
 
 
-def check_standard_set(root: Path, manifest):
-    """The manifest and the tree list the same files (issue #81). Runs only
-    in the standard repo: a consuming project has docs/.aidocs-version and
-    keeps the shipped files out of sync on purpose (issue #45 adds its check)."""
-    if (root / STAMP).exists():
+def check_standard_set(root: Path, manifest, declines):
+    """The manifest and the tree list the same files (issue #81). In the
+    standard repo any difference is an error. A consuming project (it has the
+    stamp) keeps the shipped files out of sync on purpose: a missing file is a
+    warning unless the project declined it (issue #45), and a declined file
+    that exists is an error."""
+    if not (root / STAMP).exists():
+        listed = set(manifest["fixed"]) | set(manifest["templates"])
+        for path in sorted(listed):
+            if not (root / path).is_file():
+                error(f"{MANIFEST}: '{path}' is listed but missing from the tree")
+        for path in sorted(shipped_files(root) - listed):
+            error(f"{path}: shipped file not listed in {MANIFEST}")
         return
-    listed = set(manifest["fixed"]) | set(manifest["templates"])
-    for path in sorted(listed):
-        if not (root / path).is_file():
-            error(f"{MANIFEST}: '{path}' is listed but missing from the tree")
-    for path in sorted(shipped_files(root) - listed):
-        error(f"{path}: shipped file not listed in {MANIFEST}")
+    for path, reason in sorted(declines.items()):
+        if (root / path).exists():
+            error(f"{STAMP}: '{path}' is declined ({reason}) but exists - "
+                  f"delete the file or remove the decline")
+    for path in manifest["fixed"]:
+        if not (root / path).is_file() and path not in declines:
+            warn(f"{path}: standard file missing - run /update-aidocs, or "
+                 f"record the decline in {STAMP}")
+    for tpl, filled in manifest["templates"].items():
+        if not any((root / p).is_file() for p in (tpl, filled)) \
+                and filled not in declines:
+            warn(f"{filled}: not created from {tpl} - run /setup, or "
+                 f"record the decline in {STAMP}")
 
 
 def main(argv=None):
@@ -401,14 +447,15 @@ def main(argv=None):
         print(f"ERROR {errors[0]}")
         return 1
 
-    linked = check_links(root, manifest)
+    declines = load_declines(root, manifest)
+    linked = check_links(root, manifest, declines)
     check_orphans(docs, linked)
     check_registration(root, docs)
     check_feature_map(root, docs)
     check_standard_references(root, manifest)
-    check_situational_table(root, docs, manifest)
+    check_situational_table(root, docs, manifest, declines)
     check_template_copies(root, docs)
-    check_standard_set(root, manifest)
+    check_standard_set(root, manifest, declines)
 
     for w in warnings:
         print(f"WARN  {w}")

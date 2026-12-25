@@ -32,7 +32,7 @@ Ask in this order (skip what preflight already answered):
 For each answer, make the corresponding change:
 
 - Ensure the root `README.md` states the project name and description — the fixed `docs/README.md` routes humans there
-- Instantiate templates by **renaming** them (drop the `.template` suffix): `architecture-rules`, `development`, `changelog`, `issue-tracker`, `wiki`, `skills-and-agents`, `tools/jobs`, plus `feature-map` and `tools/evals` when the user opted in — the template file must not remain next to its filled copy (the template lives upstream; `/update-aidocs` reports drift from there). Create `installation.md`, `testing.md`, `release.md` with real content where the user provided it, otherwise minimal TODO stubs. Delete shipped templates the project declines (e.g. `feature-map.template.md` and `tools/evals.template.md` when structure already reveals the mapping)
+- Instantiate templates by **renaming** them (drop the `.template` suffix): `architecture-rules`, `development`, `changelog`, `issue-tracker`, `wiki`, `skills-and-agents`, `tools/jobs`, plus `feature-map` and `tools/evals` when the user opted in — the template file must not remain next to its filled copy (the template lives upstream; `/update-aidocs` reports drift from there). Create `installation.md`, `testing.md`, `release.md` with real content, or decline them: no TODO stubs. `architecture-rules` can be declined too, when the project has no rules that pass the minimalism test. Delete shipped templates the project declines (e.g. `feature-map.template.md` and `tools/evals.template.md` when structure already reveals the mapping) and record each decline in the stamp (below)
 - Fill the instantiated `docs/wiki.md` with the chosen wiki location, or instantiate it with a "no wiki" note
 - Fill the Cycle-End Binding in the instantiated `docs/tools/jobs.md` with the chosen event
 - If using a Projects v2 board: create the Priority and Human action fields, set the built-in Status options to the columns in `issue-tracker.md`, then set and enable the workflows it names (new option IDs switch them off), and fill its IDs section (discover via `gh api graphql`). Copy `docs/tools/tracker-in-progress.yml` to `.github/workflows/`, set the repository variable `TRACKER_PROJECT`, and ask the user to store a board token as the secret `PROJECT_TOKEN` (steps in `issue-tracker.md` › Board script). Views cannot be created through the API: list them for the user to create by hand. Fill the board script's `--project` in the Check tracker job. If plain issues: drop the Board section and the Check tracker job and note that in the instantiated `docs/issue-tracker.md`. Either way, fill the Labels table (one label per product feature, mirroring the wiki sections) and the `--repo` of the Check issues and Issue graph jobs. On a personal account (no issue types) create the `type:` labels of Hierarchy › Types without issue types in each repository
@@ -46,9 +46,13 @@ For each answer, make the corresponding change:
   commit: <full sha of the aiDocs commit these files came from>
   source: https://github.com/noskule-cc/aiDocs
   updated: YYYY-MM-DD
+  declined: docs/testing.md | no test suite
   ```
 
   This is what `/update-aidocs` later diffs against.
+
+  Write one `declined:` line per declined file, with the reason after ` | `. The reason is required. The path is repo-relative and names a file the standard knows: the filled path of a template (`docs/feature-map.md`), a per-project file or a fixed file. `check-docs.py` and `/update-aidocs` read these lines. A declined file is not created, and a link to it raises no warning.
+- When `tools/evals` or `feature-map` is declined, remove the Triage evals row and the Triage evals section from the filled `docs/tools/jobs.md`: the job measures what the map adds. No row in `docs/skills-and-agents.md` depends on either file, and the `code-analysis` row no longer exists
 
 ## Step 3 — Validate
 
