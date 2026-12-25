@@ -3,6 +3,29 @@
 How to create and register specialized AI instructions for your project. Everything lives in `.claude/` as the single source of truth; `docs/skills-and-agents.md` is the project's registry that routes every AI tool there.
 
 
+## Script or Agent
+
+Decide this before you create anything. Work that code can do is a script. A script is faster, repeatable, costs no tokens, and runs under any agent.
+
+A skill or agent is for what code cannot do:
+
+- **Judgment**: weighing a decision, noticing a wrong assumption
+- **Ambiguity**: matching a partial name, deciding whether two things are the same
+- **Dialog**: work whose input is a human's answers and corrections
+- **Prose**: turning findings into text someone reads
+
+Never mechanise these. A script that replaces the human's corrections produces output nobody checked.
+
+The trigger is repetition. Do a task by hand the first time to learn its shape. A script written before that is built on guesses. From the second time, the mechanical part is a script, and the skill or agent handles only what the script reports.
+
+The standard follows this rule itself:
+
+- [`check-docs.py`](tools/check-docs.py) checks structure; the [`validation-docs`](../.claude/agents/validation-docs.md) agent judges content
+- [`update-aidocs.py`](tools/update-aidocs.py) plans and applies an update; the [`/update-aidocs`](../.claude/skills/update-aidocs/SKILL.md) skill resolves the conflicts with the user
+
+Prefer a script over parallel agents when the items need no judgment. Fan out only when each item does.
+
+
 ## Skills vs. Agents
 
 Both are specialized instructions. Choose based on weight and trigger style:
@@ -68,7 +91,7 @@ Omit the field to inherit the calling session's model. Review the choice when th
 
 ## Creating a New Skill or Agent
 
-1. Identify a repeatable task area (skip one-offs and things an existing skill/agent covers)
+1. Identify a repeatable task area (skip one-offs, things an existing skill/agent covers, and work a script can do: see [Script or Agent](#script-or-agent))
 2. Create the file: `.claude/skills/<name>/SKILL.md` or `.claude/agents/<name>.md` (copy `agent-name.md.template` and drop the `.template` ending)
 3. Register it in `docs/skills-and-agents.md` (purpose, trigger, companion skill if any)
 4. Test it on a real task
@@ -84,4 +107,4 @@ Lowercase, hyphenated:
 - `unit-test` not `UnitTesting`
 
 
-**Last Updated:** 2026-08-20
+**Last Updated:** 2026-12-25
