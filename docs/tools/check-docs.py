@@ -283,28 +283,34 @@ def check_feature_map(root: Path, docs: Path):
                   f"'{name}' not found in any source file (stale anchor?)")
 
 
-def check_standard_references(root: Path, docs: Path):
+def check_standard_references(root: Path, manifest):
     """Every shipped docs template is referenced from INDEX.md and the setup
     skill, so a new standard file cannot be orphaned inside the standard
-    itself (issue #38). No-ops in consuming projects, where templates are
-    deleted on instantiation."""
-    index = docs / "INDEX.md"
-    setup = root / ".claude" / "skills" / "setup" / "SKILL.md"
-    index_text = index.read_text(encoding="utf-8", errors="replace") \
-        if index.exists() else ""
-    setup_text = setup.read_text(encoding="utf-8", errors="replace") \
-        if setup.exists() else ""
-    for tpl in md_files(docs):
-        if ".template." not in tpl.name:
+    itself (issue #38). Runs only in the standard repo, where a missing
+    INDEX.md or setup skill is an error. Consuming projects delete the
+    templates on instantiation."""
+    if (root / STAMP).exists():
+        return
+    sources = {}
+    for name in ("docs/INDEX.md", ".claude/skills/setup/SKILL.md"):
+        path = root / name
+        if path.is_file():
+            sources[name] = path.read_text(encoding="utf-8", errors="replace")
+        else:
+            error(f"{name}: missing - cannot check that the templates are "
+                  f"referenced")
+    index_text = sources.get("docs/INDEX.md")
+    setup_text = sources.get(".claude/skills/setup/SKILL.md")
+    for tpl, filled_path in manifest["templates"].items():
+        if not tpl.startswith("docs/"):
             continue
-        filled = tpl.name.replace(".template", "")
+        filled = Path(filled_path).name
         stem = filled.rsplit(".", 1)[0]
-        where = rel(root, tpl)
-        if index_text and filled not in index_text:
-            error(f"{where}: filled name '{filled}' not referenced "
+        if index_text is not None and filled not in index_text:
+            error(f"{tpl}: filled name '{filled}' not referenced "
                   f"in docs/INDEX.md")
-        if setup_text and stem not in setup_text:
-            error(f"{where}: '{stem}' not referenced in the setup skill")
+        if setup_text is not None and stem not in setup_text:
+            error(f"{tpl}: '{stem}' not referenced in the setup skill")
 
 
 def check_template_copies(root: Path, docs: Path):
@@ -375,7 +381,7 @@ def main(argv=None):
     check_orphans(docs, linked)
     check_registration(root, docs)
     check_feature_map(root, docs)
-    check_standard_references(root, docs)
+    check_standard_references(root, manifest)
     check_template_copies(root, docs)
     check_standard_set(root, manifest)
 

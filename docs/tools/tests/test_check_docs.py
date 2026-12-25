@@ -358,6 +358,31 @@ class SeededDefectTest(unittest.TestCase):
         self.assertReported(errors, ".claude/skills/stray", "template skill",
                             "not listed")
 
+    def test_missing_index_is_an_error_in_the_standard_repo(self):
+        (self.repo.root / INDEX).unlink()
+        self.repo.manifest["fixed"].remove(INDEX)
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/INDEX.md", "missing")
+
+    def test_missing_setup_skill_is_an_error_in_the_standard_repo(self):
+        (self.repo.root / SETUP_SKILL).unlink()
+        self.repo.manifest["fixed"].remove(SETUP_SKILL)
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, SETUP_SKILL, "missing")
+
+    def test_missing_index_is_not_an_error_in_a_consuming_project(self):
+        self.repo.write("docs/.aidocs-version", "commit: abc\n", listed=False)
+        (self.repo.root / INDEX).unlink()
+        _, errors, _ = self.repo.check()
+        self.assertFalse(any("INDEX" in e and "missing" in e for e in errors))
+
+    def test_template_references_come_from_the_manifest_not_the_tree(self):
+        (self.repo.root / "docs/wiki.template.md").unlink()
+        self.repo.write(INDEX, "# Index\n\n- [Guide](GUIDE.md)\n"
+                        "- skills-and-agents.md\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/wiki.template.md", "docs/INDEX.md")
+
 
 if __name__ == "__main__":
     unittest.main()
