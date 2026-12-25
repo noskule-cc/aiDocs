@@ -254,12 +254,16 @@ def check_template_copies(root: Path, docs: Path):
 def shipped_files(root: Path) -> set:
     """Repo-relative paths of the files that ship: tracked files under docs/
     and .claude/, plus root and .github/ *.template files."""
+    paths = None
     if (root / ".git").exists():
-        listed = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z"], capture_output=True,
-            text=True, check=True).stdout.split("\0")
-        paths = {p for p in listed if p}
-    else:
+        try:
+            paths = set(subprocess.run(
+                ["git", "-C", str(root), "ls-files", "-z"],
+                capture_output=True, text=True, check=True,
+            ).stdout.split("\0")) - {""}
+        except (OSError, subprocess.CalledProcessError):
+            pass  # no usable git: walk the tree instead
+    if paths is None:
         paths = {rel(root, p) for p in root.rglob("*")
                  if p.is_file() and not SKIP_DIRS & set(p.parts)}
     return {p for p in paths
