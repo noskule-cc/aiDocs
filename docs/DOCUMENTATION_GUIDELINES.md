@@ -208,8 +208,7 @@ Use [Mermaid](https://mermaid.js.org/) fenced code blocks — GitHub renders the
 `classDef ... fill:#c8e6c9,color:#1b5e20` is a light-mode assumption — the fill is applied, but
 the renderer's dark theme supplies its own label colour and wins on specificity, so the text
 washes out to near-invisible. Set `stroke`, `stroke-width` and `stroke-dasharray` and leave
-`fill` and `color` alone; the theme then always supplies a contrasting label. The reading-order
-diagram in [AGENTS.md](AGENTS.md) is the worked example.
+`fill` and `color` alone; the theme then always supplies a contrasting label.
 
 **Good fit:** state machines, multi-component interactions, data flow across layers, DB schema.
 
