@@ -119,6 +119,7 @@ docs/
     ├── docs-lint.yml               # CI workflow for check-docs.py (copied to .github/workflows/ by /setup)
     ├── check-issues.py             # Issue hierarchy checks (types, labels, parents, epics, prose order)
     ├── issue-graph.py              # Work graph of an epic (Mermaid, from blocked-by links)
+    ├── update-aidocs.py            # Plan and apply an upstream update (used by /update-aidocs)
     ├── standard-set.json           # The shipped files, by class (read by check-docs.py)
     ├── tests/                      # Offline tests of the tool scripts (CI)
     ├── evals.template.md           # Triage eval cases (run by /maintain full)

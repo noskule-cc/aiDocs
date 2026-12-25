@@ -19,32 +19,15 @@ Every shipped file classifies into exactly one of:
 
 **Workflow copies.** `docs/tools/tracker-in-progress.yml` and `docs/tools/docs-lint.yml` are upstream-owned, but the copies under `.github/workflows/` are project-owned. Never touch them. When either upstream file changed, say so in the report so the user can re-copy it.
 
-**Shipped-active skills** (e.g. `documentation`, `validate-docs`) are upstream-owned, but projects may customize them (platform wording, extra rules). That's allowed — the 3-way check below turns upstream changes to a customized skill into a conflict for manual merge instead of an overwrite. When the upstream change is a self-contained addition that the customization doesn't touch, merge it in by hand, keep every local line, and flag it in the report.
+**Shipped-active skills** (e.g. `documentation`, `validate-docs`) are upstream-owned, but projects may customize them (platform wording, extra rules). That's allowed — `plan` turns upstream changes to a customized skill into a conflict for manual merge instead of an overwrite.
 
 ## Procedure
 
-1. **Read the stamp** — `docs/.aidocs-version` holds the adopted upstream commit and source URL:
+1. **Read the stamp** — `docs/.aidocs-version` holds `commit:` (the adopted upstream sha), `source:`, `updated:` and a `declined:` line for each file the project chose not to have. The format is in the [setup skill](../setup/SKILL.md).
 
-   ```text
-   commit: <full sha>
-   source: https://github.com/noskule-cc/aiDocs
-   updated: YYYY-MM-DD
-   ```
+2. **Fetch upstream** — clone the source into a temp dir with full history. New ref = `$ARGUMENTS` or upstream main HEAD. Run the script from the clone, so the newest logic always runs.
 
-   The stamp also holds a `declined:` line for each file the project chose not to have. The format is in the [setup skill](../setup/SKILL.md). Read these lines now: step 6 needs them.
-
-2. **No stamp? Reconstruct the baseline with the blob-history probe.** For each shipped file in the project, hash it EOL-normalized and search upstream history for that exact content:
-
-   ```bash
-   h=$(sed 's/\r$//' <file> | git hash-object --stdin)
-   git log --all --find-object=$h --format="%h %ad" --date=short   # run in the upstream clone
-   ```
-
-   A match ⇒ the file is an unmodified old upstream version (safe to auto-update). No match ⇒ locally modified or project-own. This replaces guessing; after the run, write the stamp so the fallback is never needed again.
-
-3. **Fetch upstream** — clone the source into a temp dir (full history, needed for diffs and the probe). Old ref = stamp commit; new ref = `$ARGUMENTS` or upstream main HEAD.
-
-4. **Apply the migration map first.** These upstream renames and retirements must be treated as lineage, not as a plain delete+add:
+3. **Apply the migration map first.** These upstream renames and retirements must be treated as lineage, not as a plain delete+add:
 
    | Legacy name in project | Becomes |
    |------------------------|---------|
@@ -65,35 +48,47 @@ Every shipped file classifies into exactly one of:
    | filled `docs/issue-tracker.md` with a sprint workflow (Sprint iteration, Sprint Status, estimates; pre-2026-11) | port to the Focus board model of `docs/issue-tracker.template.md`: Focus = milestone, built-in Status with the standard columns, Human action, "blocked by" links, `tracker.py`. The board itself changes too (fields, values, views) — propose the migration, confirm with user. Back up every item's values first: new Status options get new IDs, which clears every Status value and switches off the workflows that pointed at the old ones (re-enable them by hand) |
    | filled `docs/issue-tracker.md` with `Waiting on owner` / `Owner action` (2026-11) | rename the column to `Needs decision` and the field to `Human action`: the field through the API or UI, the Status option **in the board's UI only** (the API gives every option a new ID). Change the Owner view's filter to `has:human-action`, add the `tracker-in-progress` workflow, enable Auto-close issue — propose, confirm with user |
    | filled `docs/README.md` (project-identity page) | replaced by the fixed standard `README.md` (generic orientation routing) — identity lives in the root README, wiki location in `wiki.md`; port anything unique to those homes first, confirm with user |
+   | `docs/AGENTS.md` or `INDEX.md` with project rows from before the file was fixed | port the rows to `project-index.md`, `skills-and-agents.md` or the root wrapper, then take upstream |
+   | `<project>-index.md`, `<project>-architecture-rules.md`, `<project>-development.md` | rename to `project-index.md`, `architecture-rules.md`, `development.md`. `[platform]-*.md` are project docs: keep them and link them from `project-index.md` |
+   | `creating-agents.md` (lowercase) | port project content, delete it, take upstream `CREATING_AGENTS.md` |
+   | `docs/features/` | retired: features live in the wiki. Move what is not there yet, delete the folder |
+   | `docs/changelog.template.md` filled in place | rename to `docs/changelog.md` before `plan` |
+   | root `changelog.md` | moves to `docs/changelog.md`. A git hook that guards the old path breaks silently: update it |
 
-5. **Compute the delta** — `git diff --name-status <old>..<new>` in the clone. Classify each path by the ownership contract.
+4. **Plan** — `python <clone>/docs/tools/update-aidocs.py plan --root . --clone <clone> --new <ref>` changes nothing (`--json` for tools). Each shipped path gets one action. The script compares the local copy with the new version first, then with the baseline, ignoring line endings and trailing whitespace. A rerun after an aborted run is safe: files already applied are `same`.
 
-6. **Apply, with 3-way safety** — for each upstream-owned change, compare the project copy against the OLD upstream version **ignoring line endings and trailing whitespace** (`diff --strip-trailing-cr -Z`); formatting-only drift is not a conflict:
-   - Project copy matches old upstream → apply silently (copy new file / delete removed file)
-   - Project copy genuinely differs → **conflict**: show both diffs (their local change, the upstream change), ask before touching
-   - File doesn't exist locally → add it, **except**: never add a `*.template.md` / `*.template` whose filled equivalent exists or is declined (templates are instantiate-and-delete; drift is diffed from the upstream clone), and never re-add a file the stamp declines. A stamp without `declined:` lines is the old format: fall back to the project's git history when a missing file may have been deleted on purpose. When the user declines a newly added file, write its `declined:` line, with the reason, to the stamp
-   - **`.claude/` is strictly additive**: never overwrite an existing file that differs — always confirm first
+   | Action | Meaning | Who acts |
+   |--------|---------|----------|
+   | `same`, `add`, `update`, `delete`, `declined` | nothing to decide: equal, absent, equals the baseline, removed upstream, or declined in the stamp | `apply` |
+   | `conflict` | local differs from the baseline and from new, or was removed upstream but changed locally. Every differing `.claude/` file is one: `.claude/` is strictly additive | you |
+   | `unknown-base` | local differs from new and no baseline version is known | you |
+   | `drift` | a template changed upstream and the project has its filled copy. The plan carries the upstream old-to-new diff | you |
 
-7. **Notify on template drift** — when a `*.template.md` changed upstream and the project has a filled copy, don't touch the copy; report the template's upstream old→new diff (from the clone — the template is not present in the project) so the user can port relevant changes manually.
+   `add` never offers a template whose filled copy exists or is declined. Read every `delete` before `apply`. No stamp: the script finds each file's baseline in upstream history. An exact match of the local content is an old upstream version. Otherwise it names the nearest ancestor with its commit and diff size. That is evidence, not proof: the file stays a `conflict`. With no usable old ref at all, the plan still classifies file by file. An `add` may be a file the project deleted on purpose: check its git history.
 
-8. **Verify** — run `python docs/tools/check-docs.py`; fix errors the update introduced before proceeding.
+5. **Apply** — `python <clone>/docs/tools/update-aidocs.py apply --root . --clone <clone> --new <ref>`. It performs only `add`, `update` and `delete`, then writes the stamp: new `commit:`, `updated:`, same `source:` and `declined:` lines. It leaves a path alone that needs you, and writes no stamp while a `conflict` or `unknown-base` remains (exit 2; `--stamp-anyway` overrides). Rerun it after you resolved them. Save the `drift` entries before the stamp moves: a later `plan` no longer shows them.
 
-9. **Stamp and report** — write the new commit to `docs/.aidocs-version` and keep its `declined:` lines, then summarize: updated / added / deleted / skipped (project-owned) / conflicts / template-drift notices. Recommend `/maintain full` — it surfaces the judgment-level drift (stale filled copies, unported template changes) that the update deliberately cannot touch.
+6. **Handle what remains**:
+   - `conflict`, `unknown-base` (no baseline: read the file against the new version, keep it or take upstream with the user): show the user both diffs, the local change against the baseline and the upstream change (`git -C <clone> diff <old> <new> -- <path>`). Ask before touching. When the upstream change is a self-contained addition that the customization doesn't touch, merge it in by hand, keep every local line, and flag it in the report.
+   - `drift`: port the relevant template changes into the filled copy by hand.
+   - A file the user does not want among the `add`s: delete it and add its `declined:` line, with the reason, to the stamp. A project without GitHub issues or a Projects board declines the issue agent and tools: [which ones](../setup/SKILL.md#step-2--apply).
+
+7. **Verify and report** — run `python docs/tools/check-docs.py`; fix errors the update introduced. Then summarize: updated / added / deleted / skipped (project-owned) / conflicts / template-drift notices. Recommend `/maintain full` — it surfaces the judgment-level drift (stale filled copies, unported template changes) that the update deliberately cannot touch.
 
 ## Method-layer retirement
 
 aiDocs no longer ships a development workflow; method belongs to the project's method stack (see the Method Stack table in `skills-and-agents.md`). The filled `coding-guidelines.md` and activated skills are project-owned and usually customized, so this is a **port, then delete** — never a plain delete.
 
-1. **Find the project-only lines** — diff the filled copy against the template at the stamp commit (`git show <old>:docs/coding-guidelines.template.md | diff --strip-trailing-cr -Z - docs/coding-guidelines.md`). Same for each activated skill against its `SKILL.md.template`. Then read the **template-origin** lines too: a real repo policy that arrived unchanged from the template ("never commit directly to `main`") is invisible in that diff and would vanish with the file — keep it as a rule.
+1. **Find the project-only lines** — diff the filled copy against the template at the stamp commit (`git show <old>:docs/coding-guidelines.template.md | diff --strip-trailing-cr -Z - docs/coding-guidelines.md`). Same for each activated skill against its `SKILL.md.template`. Where there is no template to diff (workflow kept in a project-own skill or a customized `docs/AGENTS.md`), read the file line by line and split rules from steps as in step 2. Then read the **template-origin** lines too: a real repo policy that arrived unchanged from the template ("never commit directly to `main`") is invisible in that diff and would vanish with the file — keep it as a rule.
 2. **Keep rules, drop steps.** A project fact moves to its home: branching and PR targets → `release.md` / `development.md`; test tiers, commands, path→category mapping → `testing.md`; constraints, ask-the-owner-first areas, done-checks, anti-patterns → `architecture-rules.md`; commands and procedures run against the system → `development.md`. Step sequences, step tracking, stop-and-wait choreography, generic ask-the-user lists and the PR template are method: drop them. No `release.md` → branching goes to `development.md`. Already documented elsewhere → link, don't restate. A rule that was seen on every task only because it lived in the always-read workflow file (e.g. a security-review trigger) keeps its home but gets a pointer row in `architecture-rules.md`, so it doesn't drop out of sight.
 3. **Ops repos: order can be the safety property.** Where a sequence protects a live system (snapshot *before* change, verify *before* capture), express it as a precondition rule in `architecture-rules.md`; a numbered command procedure in `development.md` may stay. When unsure whether a line is a safety fact or method, keep it as a rule.
 4. **No invented content.** `testing.md` declined and the test skills hold only placeholders → drop them. An unmodified `SKILL.md.template` left in the project is upstream-owned: delete silently.
-5. **Forced edits in project-owned files.** The retirement leaves dead references that only the project's files carry, so this migration is the one exception to "never modify project-owned files" — limited to: the Companion-skill line and the "skill auto-reads this file" intro sentence in the filled `architecture-rules.md` (if present); "coding workflow step 8.5" in the filled `tools/jobs.md` (now: pre-PR contract in `AGENTS.md`); the retired rows in `skills-and-agents.md`, any section they leave empty and any "declined" note about them, plus the new Method Stack section from the template; the stamp's `source:` line if it still names the pre-move repo URL. Then sweep the **whole repo** — docs, `.claude/`, root wrappers, code, CI workflows, git hooks, wiki — case-insensitively for `coding-guidelines`, `CODING_GUIDELINES`, `coding-workflow`, `skills/architecture-rules`, `test-runner`, `test-recommender`, `step 8.5`, `10-step`, `10 steps`, and "Step N" references to the old numbering; fix or report each hit. Typical finds: `/test-runner` inside `jobs.md` job details, agent→skill links, a `PER_PROJECT` mirror in a project script. Historical changelog entries stay.
+5. **Forced edits in project-owned files.** The retirement leaves dead references that only the project's files carry, so this migration is the one exception to "never modify project-owned files" — limited to: the Companion-skill line and the "skill auto-reads this file" intro sentence in the filled `architecture-rules.md` (if present); "coding workflow step 8.5" in the filled `tools/jobs.md` (now: pre-PR contract in `AGENTS.md`); the retired rows in `skills-and-agents.md`, any section they leave empty and any "declined" note about them, plus the new Method Stack section from the template; the stamp's `source:` line if it still names the pre-move repo URL; project meta-agents that audit or bootstrap the agent ecosystem and encode the old layout as procedure (they need a semantic rewrite, not a path swap). Then sweep the **whole repo** — docs, `.claude/`, root wrappers, code, CI workflows, git hooks, wiki — case-insensitively for `coding-guidelines`, `CODING_GUIDELINES`, `coding-workflow`, `skills/architecture-rules`, `test-runner`, `test-recommender`, a bare `workflow`, the names of project-own skills that held the workflow, `step 8.5`, `10-step`, `10 steps`, and "Step N" references to the old numbering; fix or report each hit. Typical finds: `/test-runner` inside `jobs.md` job details, agent→skill links, a `PER_PROJECT` mirror in a project script. Historical changelog entries stay.
 6. **Mirrors and line endings.** Skills mirrored for other tools (`.agents/skills/`, `.codex/`) are usually generated: remove the retired names from the generator's list and regenerate — hand-deleted mirror folders come back on the next sync. Scripted edits must be EOL-aware; exact-match replaces miss on CRLF working trees, so make every replace assert that it matched.
 7. **Record the port** — a table, one row per project-only line or tight group: source → new home, or "dropped: method". In a dispatched rollout (agent without a live user) the PR carrying this table is the confirmation the deletions require; the owner merges.
 
 ## Rules
 
 - Never modify project-owned files, ever — not even formatting (sole exception: the forced edits named in a migration section)
-- Deletions are proposals, not actions: confirm each one
+- `apply` deletes only a file that equals the baseline. Read the plan's `delete` rows first; ask about anything else
 - If the ownership class of a file is ambiguous, treat it as project-owned and report it
