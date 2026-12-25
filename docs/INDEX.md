@@ -7,10 +7,10 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 **[AGENTS.md](AGENTS.md)** - Start here
 
-- Mandatory reading order
+- Mandatory Reading
 - Situational References
 - Before Opening a PR (documentation contract)
-- Skills and Agents (full listing: [skills-and-agents.md](skills-and-agents.md), template: `skills-and-agents.template.md`)
+- Skills and Sub-Agents (full listing: [skills-and-agents.md](skills-and-agents.md), template: `skills-and-agents.template.md`)
 
 **[README.md](README.md)** - Human entry point: orientation routing table (fixed; identity lives in the root README, wiki location in `wiki.md`)
 
@@ -19,14 +19,14 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 **[DOCUMENTATION_GUIDELINES.md](DOCUMENTATION_GUIDELINES.md)** - What/where to document
 
-- Information Minimalism Test
+- Information Minimalism
 - Documentation Levels (Code, /docs, Wiki)
 - Doc-System Layer Model (content axes, layers, verification diagram)
 - Repo vs. Agent Memory (what belongs to the project, what stays with one agent)
 - Diagrams (Mermaid conventions, when to use, placement)
-- Documenting in Code
-- Documenting in /docs (File Tree)
-- Documenting in Wiki
+- Code Documentation
+- /docs Folder (file naming)
+- Wiki (structure: behavior, rationale, components)
 
 
 ## Reference
@@ -35,7 +35,8 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 - Skills vs. Agents
 - Agent File Format
-- Creating and registering
+- Creating a New Skill or Agent
+- Naming
 
 **[INFORMATION_MINIMALISM.md](INFORMATION_MINIMALISM.md)** - 3-question test
 
@@ -83,7 +84,7 @@ Quick navigation to all docs. Read only what you need, when you need it.
 **[development.md](development.md)** - Writing code
 
 - Tech Stack, Architecture, Code Patterns, File Organization
-- Data Retention, Build Commands, Common Tasks
+- Build Commands, Common Tasks, Troubleshooting
 
 **[feature-map.md](feature-map.md)** - Feature → code routing for triage (template: `feature-map.template.md`)
 
@@ -100,8 +101,9 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 - Conventions (types, labels, sub-issues, project, "blocked by" prerequisites)
 - Board: fields, Status columns, Focus (milestone), roadmap, manual test, views, board script
-- Issue Structure (required sections per type)
-- Wiki Mapping
+- Hierarchy (product versus work, types without issue types)
+- Labels
+- Issue script, IDs
 
 **[changelog.md](changelog.md)** - Release history → GitHub Releases (template: `changelog.template.md`)
 
