@@ -10,7 +10,7 @@ Quick navigation to all docs. Read only what you need, when you need it.
 - Mandatory Reading
 - Situational References
 - Before Opening a PR (documentation contract)
-- Skills and Sub-Agents (full listing: [skills-and-agents.md](skills-and-agents.md), template: `skills-and-agents.template.md`)
+- Skills and Sub-Agents (the standard's own; the project's own: [skills-and-agents.md](skills-and-agents.md), template: `skills-and-agents.template.md`)
 
 **[README.md](README.md)** - Human entry point: orientation routing table (fixed; identity lives in the root README, wiki location in `wiki.md`)
 
@@ -47,10 +47,15 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 ## Tools
 
-**[tools/jobs.md](tools/jobs.md)** - Runnable jobs registry (template: `tools/jobs.template.md`)
+**[tools/STANDARD_JOBS.md](tools/STANDARD_JOBS.md)** - The standard's own jobs (fixed)
 
-- Available jobs with commands and trigger classes (per-change / cycle-end)
-- Cycle-end binding; `/maintain` dispatches from this table
+- Jobs with commands, trigger classes (per-change / cycle-end) and the fact that says when each applies
+- Job details; the scripts find the board and repository themselves
+
+**[tools/jobs.md](tools/jobs.md)** - The project's own jobs (template: `tools/jobs.template.md`)
+
+- Project jobs with commands and trigger classes; cycle-end binding
+- `/maintain` dispatches from both tables, the standard jobs first
 
 **tools/tracker.py** - Board script for the Focus board model in `issue-tracker.md`
 

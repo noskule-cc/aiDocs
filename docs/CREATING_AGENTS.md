@@ -1,6 +1,6 @@
 # Creating Skills and Agents
 
-How to create and register specialized AI instructions for your project. Everything lives in `.claude/` as the single source of truth; `docs/skills-and-agents.md` is the registry that routes every AI tool there.
+How to create and register specialized AI instructions for your project. Everything lives in `.claude/` as the single source of truth; `docs/skills-and-agents.md` is the project's registry that routes every AI tool there.
 
 
 ## Skills vs. Agents

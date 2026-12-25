@@ -20,6 +20,7 @@ from urllib.parse import unquote
 
 MANIFEST = "docs/tools/standard-set.json"
 STAMP = "docs/.aidocs-version"
+STANDARD_JOBS = "docs/tools/STANDARD_JOBS.md"
 
 # Entry points and registries are never orphans.
 NON_ORPHANS = {"INDEX.md", "AGENTS.md", "README.md", "project-index.md",
@@ -244,11 +245,28 @@ def check_orphans(docs: Path, linked: set):
         warn(f"docs/{r}: orphan - not linked from any other doc")
 
 
-def check_registration(root: Path, docs: Path):
-    """Agents and active skills are listed in the skills-and-agents registry.
+def standard_names(manifest):
+    """(skills, agents) the standard ships: the ones its manifest lists as fixed."""
+    skills, agents = set(), set()
+    for path in manifest["fixed"]:
+        skill = re.fullmatch(r"\.claude/skills/([^/]+)/SKILL\.md(?:\.template)?", path)
+        agent = re.fullmatch(r"\.claude/agents/([^/]+)\.md", path)
+        if skill:
+            skills.add(skill[1])
+        if agent:
+            agents.add(agent[1])
+    return skills, agents
 
-    The filled registry is docs/skills-and-agents.md; the standard repo only
-    carries the template, which serves as fallback."""
+
+def check_registration(root: Path, docs: Path, manifest):
+    """Every agent and active skill is registered. A standard one (the manifest
+    lists it as fixed) is named in docs/AGENTS.md, which upstream owns. Any
+    other is named in the project registry docs/skills-and-agents.md; the
+    standard repo only carries the template, which serves as fallback."""
+    standard_skills, standard_agents = standard_names(manifest)
+    upstream = docs / "AGENTS.md"
+    upstream_text = (upstream.read_text(encoding="utf-8", errors="replace")
+                     if upstream.is_file() else None)
     registry = docs / "skills-and-agents.md"
     if not registry.exists():
         registry = docs / "skills-and-agents.template.md"
@@ -257,23 +275,88 @@ def check_registration(root: Path, docs: Path):
         return
     text = registry.read_text(encoding="utf-8", errors="replace")
     reg_name = rel(root, registry)
+
+    def unregistered(name, standard, filename=None):
+        """Where the name is missing from, or None."""
+        if standard:
+            if upstream_text is None or name in upstream_text:
+                return None  # a missing AGENTS.md is reported by the standard-set rule
+            return "docs/AGENTS.md"
+        in_text = name in text or (filename and filename in text)
+        return None if in_text else reg_name
+
     agents_dir = root / ".claude" / "agents"
     if agents_dir.is_dir():
         for agent in agents_dir.glob("*.md"):
             if ".template" in agent.name:
                 continue
-            if agent.name not in text and agent.stem not in text:
-                error(f".claude/agents/{agent.name}: not listed in {reg_name}")
+            where = unregistered(agent.stem, agent.stem in standard_agents, agent.name)
+            if where:
+                error(f".claude/agents/{agent.name}: not listed in {where}")
     skills_dir = root / ".claude" / "skills"
     if skills_dir.is_dir():
-        for skill in skills_dir.glob("*/SKILL.md"):
-            if skill.parent.name not in text:
-                error(f".claude/skills/{skill.parent.name}: active skill not "
-                     f"listed in {reg_name}")
-        for skill in skills_dir.glob("*/SKILL.md.template"):
-            if skill.parent.name not in text:
-                error(f".claude/skills/{skill.parent.name}: template skill "
-                     f"not listed in {reg_name}")
+        for pattern, kind in (("*/SKILL.md", "active skill"),
+                              ("*/SKILL.md.template", "template skill")):
+            for skill in skills_dir.glob(pattern):
+                name = skill.parent.name
+                where = unregistered(name, name in standard_skills)
+                if where:
+                    error(f".claude/skills/{name}: {kind} not listed in {where}")
+
+
+def table_names(text: str):
+    """(line number, names) of each table row: the names its first cell gives
+    as backticked words (with or without a leading slash) or as the path of a
+    linked skill or agent file."""
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.lstrip().startswith("|"):
+            continue
+        cell = line.strip().strip("|").split("|")[0]
+        names = set(re.findall(r"`/?([\w-]+)`", cell))
+        names |= set(re.findall(r"\.claude/(?:skills|agents)/([\w-]+)", cell))
+        yield lineno, names
+
+
+def standard_job_names(root: Path):
+    """The jobs STANDARD_JOBS.md lists, by the text of their first cell."""
+    path = root / STANDARD_JOBS
+    if not path.is_file():
+        return set()
+    names = set()
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.lstrip().startswith("|"):
+            names.add(job_name(line))
+    return names - {"", "job"} - {n for n in names if set(n) <= set("-: ")}
+
+
+def job_name(row: str) -> str:
+    """The job a table row names: its first cell without the link, lower case."""
+    cell = row.strip().strip("|").split("|")[0]
+    return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", cell).strip().lower()
+
+
+def check_standard_rows_in_project_files(root: Path, docs: Path, manifest):
+    """A project with the stamp still lists a standard job, skill or agent in
+    its own registry: the row now lives upstream (issue #84). Warning only."""
+    if not (root / STAMP).exists():
+        return
+    skills, agents = standard_names(manifest)
+    registry = docs / "skills-and-agents.md"
+    if registry.is_file():
+        for lineno, names in table_names(registry.read_text(encoding="utf-8", errors="replace")):
+            for name in sorted(names & (skills | agents)):
+                warn(f"docs/skills-and-agents.md:{lineno}: '{name}' is a standard "
+                     f"{'skill' if name in skills else 'agent'}; its row now lives in "
+                     f"docs/AGENTS.md and can be removed here")
+    jobs = docs / "tools" / "jobs.md"
+    standard_jobs = standard_job_names(root)
+    if jobs.is_file() and standard_jobs:
+        for lineno, line in enumerate(
+                jobs.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if line.lstrip().startswith("|") and job_name(line) in standard_jobs:
+                warn(f"docs/tools/jobs.md:{lineno}: '{job_name(line)}' is a standard job; "
+                     f"its row and Job Details now live in {STANDARD_JOBS} and can be "
+                     f"removed here")
 
 
 def check_feature_map(root: Path, docs: Path):
@@ -450,7 +533,8 @@ def main(argv=None):
     declines = load_declines(root, manifest)
     linked = check_links(root, manifest, declines)
     check_orphans(docs, linked)
-    check_registration(root, docs)
+    check_registration(root, docs, manifest)
+    check_standard_rows_in_project_files(root, docs, manifest)
     check_feature_map(root, docs)
     check_standard_references(root, manifest)
     check_situational_table(root, docs, manifest, declines)

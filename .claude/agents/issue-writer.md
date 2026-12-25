@@ -20,6 +20,6 @@ Creates GitHub issues following `docs/issue-tracker.md`, the single source for t
 7. **Project**: if the project uses a board, add the issue and set the fields `docs/issue-tracker.md` lists
 8. **Prerequisites**: add a native "blocked by" link (`addBlockedBy`, or REST `issues/{n}/dependencies/blocked_by`) for every issue named as a prerequisite. Never write the order as "Depends on #n" in a body
 9. **Focus**: if the issue was found while working on the current Focus and must be solved for its goal, set that milestone
-10. **Check**: run `python docs/tools/check-issues.py --repo <owner>/<name>` and fix every finding about the issues you created or touched. If you added sub-issues or links to an epic that has a work graph, rerun `python docs/tools/issue-graph.py <epic> --write`
+10. **Check**: run `python docs/tools/check-issues.py` and fix every finding about the issues you created or touched. If you added sub-issues or links to an epic that has a work graph, rerun `python docs/tools/issue-graph.py <epic> --write`
 
 Report the issue URL, every field you set, the milestone and blockers if any, and the check result.

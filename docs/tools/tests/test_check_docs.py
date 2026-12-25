@@ -131,6 +131,7 @@ SETUP_SKILL = ".claude/skills/setup/SKILL.md"
 REGISTRY = "docs/skills-and-agents.template.md"
 INDEX = "docs/INDEX.md"
 AGENTS_DOC = "docs/AGENTS.md"
+LISTS_STANDARD = "\n## Skills and Sub-Agents\n\n| `helper` | `/setup` |\n"
 
 
 class Repo:
@@ -145,9 +146,12 @@ class Repo:
                           REGISTRY: "docs/skills-and-agents.md",
                           "AGENTS.md.template": "AGENTS.md"}}
         self.write(MANIFEST_PATH, "")
-        self.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
-                   "| When | Read |\n|---|---|\n| Docs | `INDEX.md` |\n"
-                   "| Tests | `testing.md` |\n")
+        self.agents_text = ("# Agents\n\n## Situational References\n\n"
+                            "| When | Read |\n|---|---|\n| Docs | `INDEX.md` |\n"
+                            "| Tests | `testing.md` |\n\n"
+                            "## Skills and Sub-Agents\n\n| Agent | Skill |\n|---|---|\n"
+                            "| `helper` | `/setup` |\n")
+        self.write(AGENTS_DOC, self.agents_text)
         self.write(INDEX, "# Index\n\n- [Guide](GUIDE.md)\n- wiki.md\n"
                    "- skills-and-agents.md\n")
         self.write("docs/GUIDE.md", "# Guide\n\n## Part\n")
@@ -212,10 +216,22 @@ class SeededDefectTest(unittest.TestCase):
         _, errors, _ = self.repo.check()
         self.assertReported(errors, "docs/wiki.template.md", "setup skill")
 
-    def test_unregistered_agent_is_an_error(self):
-        self.repo.write(".claude/agents/stray.md", "# Stray\n")
+    def test_standard_agent_missing_from_agents_md_is_an_error(self):
+        self.repo.write(".claude/agents/stray.md", "# Stray\n")  # in the manifest: standard
+        self.repo.write(REGISTRY, "# Registry\n\nstray\n")  # named only in the project registry
         _, errors, _ = self.repo.check()
-        self.assertReported(errors, ".claude/agents/stray.md", "not listed")
+        self.assertReported(errors, ".claude/agents/stray.md", "not listed in docs/AGENTS.md")
+
+    def test_project_agent_missing_from_the_project_registry_is_an_error(self):
+        self.repo.write(".claude/agents/stray.md", "# Stray\n", listed=False)
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, ".claude/agents/stray.md", f"not listed in {REGISTRY}")
+
+    def test_project_agent_named_in_the_project_registry_is_registered(self):
+        self.repo.write(".claude/agents/stray.md", "# Stray\n", listed=False)
+        self.repo.write(REGISTRY, "# Registry\n\nstray\n")
+        _, errors, _ = self.repo.check()
+        self.assertEqual([e for e in errors if "stray" in e and "in docs/skills-and-agents" in e or "in docs/AGENTS" in e], [])
 
     def test_template_next_to_its_filled_copy_is_an_error(self):
         self.repo.write("docs/wiki.md", "# Wiki\n", listed=False)
@@ -350,17 +366,24 @@ class SeededDefectTest(unittest.TestCase):
         self.repo.write("README.md", "[x](src/app.py#L10)\n")
         self.assertEqual(self.repo.check(), (0, [], []))
 
-    def test_unregistered_active_skill_is_an_error(self):
+    def test_standard_skill_missing_from_agents_md_is_an_error(self):
         self.repo.write(".claude/skills/stray/SKILL.md", "# Stray\n")
+        self.repo.write(REGISTRY, "# Registry\n\nstray\n")  # named only in the project registry
         code, errors, _ = self.repo.check()
         self.assertEqual(code, 1)
         self.assertReported(errors, ".claude/skills/stray", "active skill",
-                            "not listed")
+                            "not listed in docs/AGENTS.md")
+
+    def test_project_skill_missing_from_the_project_registry_is_an_error(self):
+        self.repo.write(".claude/skills/stray/SKILL.md", "# Stray\n", listed=False)
+        self.repo.write(AGENTS_DOC, self.repo.agents_text + "\nstray\n")  # AGENTS.md does not count
+        code, errors, _ = self.repo.check()
+        self.assertEqual(code, 1)
+        self.assertReported(errors, ".claude/skills/stray", "active skill",
+                            f"not listed in {REGISTRY}")
 
     def test_unregistered_template_skill_is_an_error(self):
-        self.repo.manifest["fixed"].append(".claude/skills/stray/SKILL.md.template")
-        self.repo.write(".claude/skills/stray/SKILL.md.template", "# Stray\n",
-                        listed=False)
+        self.repo.write(".claude/skills/stray/SKILL.md.template", "# Stray\n", listed=False)
         _, errors, _ = self.repo.check()
         self.assertReported(errors, ".claude/skills/stray", "template skill",
                             "not listed")
@@ -392,7 +415,7 @@ class SeededDefectTest(unittest.TestCase):
 
     def test_ghost_path_in_the_situational_table_is_an_error(self):
         self.repo.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
-                        "| When | Read |\n|---|---|\n| Docs | `GHOST.md` |\n")
+                        "| When | Read |\n|---|---|\n| Docs | `GHOST.md` |\n" + LISTS_STANDARD)
         _, errors, _ = self.repo.check()
         self.assertEqual(len(errors), 1, errors)
         self.assertReported(errors, "docs/AGENTS.md:7", "'GHOST.md'")
@@ -401,18 +424,77 @@ class SeededDefectTest(unittest.TestCase):
         self.repo.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
                         "| When | Read |\n|---|---|\n"
                         "| A | `GUIDE.md`, `testing.md`, `wiki.md` |\n"
-                        "| B | `.claude/agents/helper.md` |\n")
+                        "| B | `.claude/agents/helper.md` |\n" + LISTS_STANDARD)
         self.assertEqual(self.repo.check(), (0, [], []))
 
     def test_ghost_path_outside_the_situational_table_is_not_checked(self):
         self.repo.write(AGENTS_DOC, "# Agents\n\nSee `GHOST.md`.\n\n"
                         "## Situational References\n\n| When | Read |\n"
                         "|---|---|\n| Docs | `INDEX.md` |\n\n"
-                        "## Other\n\n| A | `OTHER_GHOST.md` |\n")
+                        "## Other\n\n| A | `OTHER_GHOST.md` |\n" + LISTS_STANDARD)
         self.assertEqual(self.repo.check(), (0, [], []))
 
 
 STAMP = "docs/.aidocs-version"
+
+
+STANDARD_JOBS_DOC = ("# Standard Jobs\n\n| Job | Command |\n|---|---|\n"
+                     "| [Check docs (mechanical)](#check-docs) | `x` |\n"
+                     "| [Triage evals](#triage-evals) | `y` |\n")
+PROJECT_JOBS = ("# Jobs\n\n| Job | Command |\n|---|---|\n"
+                "| [Check docs (mechanical)](#check-docs) | `x` |\n"
+                "| [Sync tool mirrors](#sync-tool-mirrors) | `z` |\n"
+                "| Other | mentions Triage evals only in a later cell |\n")
+PROJECT_REGISTRY = ("# Skills\n\n| Skill | Purpose |\n|---|---|\n"
+                    "| [`/setup`](../.claude/skills/setup/SKILL.md) | standard |\n"
+                    "| [`/verify`](../.claude/skills/verify/SKILL.md) | project |\n\n"
+                    "| Agent | Purpose |\n|---|---|\n"
+                    "| `helper` | standard agent |\n"
+                    "| `db-expert` | project agent | `setup` is named in a later cell |\n")
+
+
+class DuplicateRowTest(unittest.TestCase):
+    """A standard job, skill or agent still listed in the project's own
+    registry is a warning in a project with the stamp (issue #84)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(Path(tmp.name))
+        self.repo.write("docs/tools/STANDARD_JOBS.md", STANDARD_JOBS_DOC)
+        self.repo.write("docs/tools/jobs.md", PROJECT_JOBS, listed=False)
+        self.repo.write("docs/skills-and-agents.md", PROJECT_REGISTRY, listed=False)
+
+    def warnings(self, stamp=True):
+        if stamp:
+            self.repo.write(STAMP, "commit: abc\n", listed=False)
+        _, _, warnings = self.repo.check()
+        return [w for w in warnings if "standard" in w and "can be removed" in w]
+
+    def test_a_standard_job_in_the_project_jobs_is_a_warning_with_its_line(self):
+        found = self.warnings()
+        self.assertEqual(len([w for w in found if "job" in w]), 1, found)
+        self.assertTrue(any(w.startswith("docs/tools/jobs.md:5:") and "check docs (mechanical)" in w
+                            for w in found), found)
+
+    def test_a_standard_skill_or_agent_in_the_project_registry_is_a_warning_with_its_line(self):
+        found = self.warnings()
+        self.assertTrue(any(w.startswith("docs/skills-and-agents.md:5:") and "'setup'" in w for w in found), found)
+        self.assertTrue(any(w.startswith("docs/skills-and-agents.md:10:") and "'helper'" in w for w in found), found)
+
+    def test_project_rows_and_names_in_later_cells_are_not_reported(self):
+        found = "\n".join(self.warnings())
+        for name in ("verify", "db-expert", "sync tool mirrors", "triage evals"):
+            self.assertNotIn(name, found)
+        self.assertNotIn("skills-and-agents.md:11:", found)  # `setup` in a later cell of a project row
+
+    def test_without_the_stamp_nothing_is_reported(self):
+        self.assertEqual(self.warnings(stamp=False), [])
+
+    def test_without_standard_jobs_md_no_job_is_reported(self):
+        (self.repo.root / "docs/tools/STANDARD_JOBS.md").unlink()
+        self.repo.manifest["fixed"].remove("docs/tools/STANDARD_JOBS.md")
+        self.assertEqual([w for w in self.warnings() if "job" in w], [])
 
 
 class ConsumerTest(unittest.TestCase):
@@ -448,7 +530,7 @@ class ConsumerTest(unittest.TestCase):
 
     def test_declined_fixed_file_is_accepted_in_links_and_the_situational_table(self):
         self.repo.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
-                        "| When | Read |\n|---|---|\n| A | `GUIDE.md` |\n")
+                        "| When | Read |\n|---|---|\n| A | `GUIDE.md` |\n" + LISTS_STANDARD)
         self.stamp("docs/GUIDE.md | not wanted")
         (self.repo.root / "docs/GUIDE.md").unlink()
         self.assertEqual(self.repo.check(), (0, [], []))
