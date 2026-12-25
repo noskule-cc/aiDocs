@@ -7,7 +7,7 @@ model: sonnet
 
 # validation-docs
 
-Validates documentation quality across docs/ and wiki/ — the judgment half. The mechanical half (links, orphans, index consistency, bindings, template hygiene) is `docs/tools/check-docs.py`, which runs in CI on every push; do not re-check what it covers.
+Validates documentation quality across docs/ and wiki/ — the judgment half. The mechanical half (links, orphans, index consistency, bindings, template hygiene) is `docs/tools/check-docs.py`, which runs in CI on every pull request and push to the default branch when [`docs-lint.yml` is installed](../skills/setup/SKILL.md#step-2--apply); do not re-check what it covers.
 
 ## Purpose
 
