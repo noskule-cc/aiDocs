@@ -94,17 +94,45 @@ def load_manifest(root: Path):
     return manifest
 
 
+def per_project_paths(manifest) -> set:
+    """Repo-relative paths /setup creates: instantiated templates plus the
+    files it creates without one."""
+    return set(manifest["templates"].values()) | set(manifest["per_project"])
+
+
 def per_project_names(manifest) -> set:
-    """Per-project names relative to docs/: instantiated templates plus the
-    files /setup creates without one."""
-    names = list(manifest["templates"].values()) + manifest["per_project"]
-    return {n.removeprefix("docs/") for n in names if n.startswith("docs/")}
+    """The per-project paths under docs/, relative to docs/."""
+    return {n.removeprefix("docs/") for n in per_project_paths(manifest)
+            if n.startswith("docs/")}
 
 
-def check_links(root: Path, docs: Path, per_project: set):
-    """Every relative markdown link resolves, with exact casing."""
+def link_sources(root: Path, manifest):
+    """(file, directory it sits in after /setup) for every file whose links
+    are checked: docs/, .claude/, the root files and the wrapper templates."""
+    sources = [(md, md.parent) for md in md_files(root / "docs")]
+    claude = root / ".claude"
+    if claude.is_dir():
+        for p in sorted(claude.rglob("*")):
+            parts = p.relative_to(root).parts
+            if (p.is_file() and p.name.endswith((".md", ".md.template"))
+                    and not SKIP_DIRS & set(parts) and parts[1] != "worktrees"):
+                sources.append((p, p.parent))
+    for name in ("README.md", "MANUAL.md", "AGENTS.md"):
+        if (root / name).is_file():
+            sources.append((root / name, root))
+    for tpl, filled in manifest["templates"].items():
+        if not tpl.startswith("docs/") and (root / tpl).is_file():
+            sources.append((root / tpl, (root / filled).parent))
+    return sources
+
+
+def check_links(root: Path, manifest):
+    """Every relative link resolves, with exact casing. Returns the docs
+    pages that something links to."""
+    docs = root / "docs"
+    per_project = per_project_paths(manifest)
     linked = set()
-    for md in md_files(docs):
+    for md, base in link_sources(root, manifest):
         in_fence = False
         for lineno, line in enumerate(
                 md.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
@@ -119,21 +147,17 @@ def check_links(root: Path, docs: Path, per_project: set):
                 if not target:
                     continue
                 where = f"{rel(root, md)}:{lineno}"
-                dest = Path(os.path.normpath(md.parent / target))
+                dest = Path(os.path.normpath(base / target))
                 if not dest.is_relative_to(root):
                     continue  # outside the repo (e.g. ../../wiki GitHub URL)
                 found, exact = find_cased(root, dest.relative_to(root).parts)
-                try:
-                    dest_rel = rel(docs, found or dest)
-                except ValueError:
-                    dest_rel = None  # points outside docs/ (e.g. ../SECURITY.md)
                 if found:
                     if not exact:
                         error(f"{where}: link '{target}' differs in casing "
                               f"from the file on disk")
-                    if dest_rel:
-                        linked.add(dest_rel)
-                elif dest_rel in per_project:
+                    if found.is_relative_to(docs):
+                        linked.add(rel(docs, found))
+                elif rel(root, dest) in per_project:
                     warn(f"{where}: '{target}' not created yet "
                          f"(standardized per-project file - run /setup)")
                 else:
@@ -312,7 +336,7 @@ def main(argv=None):
         print(f"ERROR {errors[0]}")
         return 1
 
-    linked = check_links(root, docs, per_project_names(manifest))
+    linked = check_links(root, manifest)
     check_orphans(docs, linked)
     check_registration(root, docs)
     check_feature_map(root, docs)

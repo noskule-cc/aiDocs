@@ -262,6 +262,58 @@ class SeededDefectTest(unittest.TestCase):
         self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](../../wiki/Page)\n")
         self.assertEqual(self.repo.check(), (0, [], []))
 
+    def test_broken_link_in_a_skill_is_an_error(self):
+        self.repo.write(SETUP_SKILL, "# Setup\n\nwiki, skills-and-agents.\n"
+                        "[x](../../../docs/GONE.md)\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, f"{SETUP_SKILL}:4", "broken link")
+
+    def test_broken_link_in_an_agent_is_an_error(self):
+        self.repo.write(".claude/agents/helper.md", "# Helper\n[x](nope.md)\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, ".claude/agents/helper.md:2", "broken link")
+
+    def test_broken_link_in_a_root_file_is_an_error(self):
+        for name in ("README.md", "MANUAL.md", "AGENTS.md"):
+            with self.subTest(name):
+                self.repo.write(name, "# Root\n\n[x](docs/GONE.md)\n")
+                _, errors, _ = self.repo.check()
+                self.assertReported(errors, f"{name}:3", "broken link")
+                (self.repo.root / name).unlink()
+
+    def test_good_link_in_a_root_file_is_not_an_error(self):
+        self.repo.write("README.md", "# Root\n\n[x](docs/GUIDE.md)\n")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_link_in_a_wrapper_template_resolves_from_its_setup_location(self):
+        self.repo.manifest["templates"]["x.md.template"] = ".github/x.md"
+        self.repo.write("x.md.template", "[ok](../docs/GUIDE.md)\n"
+                        "[bad](docs/GUIDE.md)\n")
+        _, errors, _ = self.repo.check()
+        self.assertEqual(len(errors), 1, errors)
+        self.assertReported(errors, "x.md.template:2", "'docs/GUIDE.md'")
+
+    def test_missing_per_project_file_linked_from_outside_docs_is_a_warning(self):
+        self.repo.write("README.md", "# Root\n\n[x](docs/testing.md)\n")
+        code, errors, warnings = self.repo.check()
+        self.assertEqual((code, errors), (0, []))
+        self.assertReported(warnings, "README.md:3", "not created yet")
+
+    def test_skill_link_to_a_missing_instantiated_wrapper_is_a_warning(self):
+        self.repo.write(".claude/agents/helper.md", "# H\n[x](../../docs/wiki.md)\n")
+        code, errors, warnings = self.repo.check()
+        self.assertEqual((code, errors), (0, []))
+        self.assertReported(warnings, "helper.md:2", "not created yet")
+
+    def test_agent_worktrees_and_cache_dirs_are_not_checked(self):
+        (self.repo.root / MANIFEST_PATH).write_text(
+            json.dumps(self.repo.manifest), encoding="utf-8")
+        git(self.repo.root, "init", "-q")
+        git(self.repo.root, "add", "-A")
+        for path in (".claude/worktrees/a/docs/X.md", ".claude/skills/venv/x.md"):
+            self.repo.write(path, "[x](GONE.md)\n", listed=False)
+        self.assertEqual(self.repo.check(), (0, [], []))
+
 
 if __name__ == "__main__":
     unittest.main()
