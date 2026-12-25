@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 MANIFEST = "docs/tools/standard-set.json"
 STAMP = "docs/.aidocs-version"
@@ -40,6 +41,7 @@ def md_files(base: Path):
             yield md
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*$")
 
 errors, warnings = [], []
 
@@ -126,12 +128,37 @@ def link_sources(root: Path, manifest):
     return sources
 
 
+def slug(heading: str) -> str:
+    """GitHub's anchor for a heading: lowercase, link text kept, tags and
+    punctuation dropped (hyphens and underscores stay), spaces to hyphens."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+    text = re.sub(r"<[^>]+>", "", re.sub(r"\s+#+$", "", text)).strip().lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+
+
+def anchors_of(path: Path) -> set:
+    """Anchors a link into path can use: heading slugs (a repeated heading
+    gets -1, -2, ...) and explicit id or name attributes."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    seen, found, in_fence = {}, set(re.findall(r'(?:id|name)="([^"]+)"', text)), False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        match = None if in_fence else HEADING_RE.match(line)
+        if match:
+            base = slug(match.group(1))
+            count = seen.get(base, 0)
+            seen[base] = count + 1
+            found.add(base if count == 0 else f"{base}-{count}")
+    return found
+
+
 def check_links(root: Path, manifest):
     """Every relative link resolves, with exact casing. Returns the docs
     pages that something links to."""
     docs = root / "docs"
     per_project = per_project_paths(manifest)
-    linked = set()
+    linked, anchors = set(), {}
     for md, base in link_sources(root, manifest):
         in_fence = False
         for lineno, line in enumerate(
@@ -141,13 +168,14 @@ def check_links(root: Path, manifest):
             if in_fence:
                 continue
             for target in LINK_RE.findall(line):
-                if target.startswith(("http://", "https://", "mailto:", "#")):
+                if target.startswith(("http://", "https://", "mailto:")):
                     continue
-                target = target.split("#")[0]
-                if not target:
-                    continue
+                target, _, anchor = target.partition("#")
                 where = f"{rel(root, md)}:{lineno}"
-                dest = Path(os.path.normpath(base / target))
+                if not target:
+                    dest = md
+                else:
+                    dest = Path(os.path.normpath(base / target))
                 if not dest.is_relative_to(root):
                     continue  # outside the repo (e.g. ../../wiki GitHub URL)
                 found, exact = find_cased(root, dest.relative_to(root).parts)
@@ -157,6 +185,13 @@ def check_links(root: Path, manifest):
                               f"from the file on disk")
                     if found.is_relative_to(docs):
                         linked.add(rel(docs, found))
+                    if (anchor and found.is_file()
+                            and found.name.endswith((".md", ".md.template"))):
+                        if found not in anchors:
+                            anchors[found] = anchors_of(found)
+                        if unquote(anchor).lower() not in anchors[found]:
+                            error(f"{where}: anchor '#{anchor}' not found in "
+                                  f"{rel(root, found)}")
                 elif rel(root, dest) in per_project:
                     warn(f"{where}: '{target}' not created yet "
                          f"(standardized per-project file - run /setup)")
