@@ -10,19 +10,14 @@ Usage: python docs/tools/check-docs.py [--root <repo-root>]
 """
 
 import argparse
+import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
-# Standardized per-project names: created by /setup, so a dangling link to
-# them is a warning (missing setup step), not a broken link.
-PER_PROJECT = {
-    "installation.md", "development.md", "testing.md", "release.md",
-    "changelog.md", "architecture-rules.md",
-    "issue-tracker.md", "wiki.md", "project-index.md",
-    "skills-and-agents.md", "tools/jobs.md", "feature-map.md",
-    "tools/evals.md",
-}
+MANIFEST = "docs/tools/standard-set.json"
+STAMP = "docs/.aidocs-version"
 
 # Entry points and registries are never orphans.
 NON_ORPHANS = {"INDEX.md", "AGENTS.md", "README.md", "project-index.md",
@@ -73,7 +68,31 @@ def rel(root: Path, p: Path) -> str:
     return p.relative_to(root).as_posix()
 
 
-def check_links(root: Path, docs: Path):
+def load_manifest(root: Path):
+    """The standard set, or None after reporting why it cannot be read."""
+    path = root / MANIFEST
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        fixed, templates, per_project = (
+            manifest["fixed"], manifest["templates"], manifest["per_project"])
+        if not (isinstance(fixed, list) and isinstance(templates, dict)
+                and isinstance(per_project, list)):
+            raise ValueError("expected fixed: list, templates: object, "
+                             "per_project: list")
+    except (OSError, ValueError, KeyError) as exc:
+        error(f"{MANIFEST}: cannot read the standard set ({exc!r})")
+        return None
+    return manifest
+
+
+def per_project_names(manifest) -> set:
+    """Per-project names relative to docs/: instantiated templates plus the
+    files /setup creates without one."""
+    names = list(manifest["templates"].values()) + manifest["per_project"]
+    return {n.removeprefix("docs/") for n in names if n.startswith("docs/")}
+
+
+def check_links(root: Path, docs: Path, per_project: set):
     """Every relative markdown link resolves, with exact casing."""
     linked = set()
     for md in md_files(docs):
@@ -104,7 +123,7 @@ def check_links(root: Path, docs: Path):
                               f"from the file on disk")
                     if dest_rel:
                         linked.add(dest_rel)
-                elif dest_rel in PER_PROJECT:
+                elif dest_rel in per_project:
                     warn(f"{where}: '{target}' not created yet "
                          f"(standardized per-project file - run /setup)")
                 else:
@@ -232,22 +251,64 @@ def check_template_copies(root: Path, docs: Path):
                       f"(instantiate-and-delete)")
 
 
-def main():
+def shipped_files(root: Path) -> set:
+    """Repo-relative paths of the files that ship: tracked files under docs/
+    and .claude/, plus root and .github/ *.template files."""
+    paths = None
+    if (root / ".git").exists():
+        try:
+            paths = set(subprocess.run(
+                ["git", "-C", str(root), "ls-files", "-z"],
+                capture_output=True, text=True, check=True,
+            ).stdout.split("\0")) - {""}
+        except (OSError, subprocess.CalledProcessError):
+            pass  # no usable git: walk the tree instead
+    if paths is None:
+        paths = {rel(root, p) for p in root.rglob("*")
+                 if p.is_file() and not SKIP_DIRS & set(p.parts)}
+    return {p for p in paths
+            if p.startswith(("docs/", ".claude/"))
+            or (p.endswith(".template") and p.count("/") == 0)
+            or (p.endswith(".template") and p.startswith(".github/")
+                and p.count("/") == 1)}
+
+
+def check_standard_set(root: Path, manifest):
+    """The manifest and the tree list the same files (issue #81). Runs only
+    in the standard repo: a consuming project has docs/.aidocs-version and
+    keeps the shipped files out of sync on purpose (issue #45 adds its check)."""
+    if (root / STAMP).exists():
+        return
+    listed = set(manifest["fixed"]) | set(manifest["templates"])
+    for path in sorted(listed):
+        if not (root / path).is_file():
+            error(f"{MANIFEST}: '{path}' is listed but missing from the tree")
+    for path in sorted(shipped_files(root) - listed):
+        error(f"{path}: shipped file not listed in {MANIFEST}")
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=".", help="repo root (default: cwd)")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     root = Path(args.root).resolve()
     docs = root / "docs"
     if not docs.is_dir():
         print(f"error: no docs/ under {root}", file=sys.stderr)
         return 1
 
-    linked = check_links(root, docs)
+    manifest = load_manifest(root)
+    if manifest is None:
+        print(f"ERROR {errors[0]}")
+        return 1
+
+    linked = check_links(root, docs, per_project_names(manifest))
     check_orphans(docs, linked)
     check_registration(root, docs)
     check_feature_map(root, docs)
     check_standard_references(root, docs)
     check_template_copies(root, docs)
+    check_standard_set(root, manifest)
 
     for w in warnings:
         print(f"WARN  {w}")
