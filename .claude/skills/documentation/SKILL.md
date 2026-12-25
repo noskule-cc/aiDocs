@@ -49,7 +49,7 @@ A wiki page describes the feature for any platform (`docs/DOCUMENTATION_GUIDELIN
 
 ## Sentence Style
 
-These rules decide **whether** and **where** to write. Sentence-level style is not theirs: if a writing skill is installed (e.g. `technical-writing`, `unslop`), apply it to the prose.
+Procedures in docs, skills and agents follow at least the sentence rules in `docs/AGENTS.md`, "Replying to the User". An installed writing skill (e.g. `technical-writing`, `unslop`) can add more rules.
 
 ## Full reference
 

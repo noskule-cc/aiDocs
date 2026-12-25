@@ -48,6 +48,32 @@ aiDocs prescribes no development workflow — how work is organised, reviewed, t
 - **Maintenance run** — `/maintain change` ran on the branch diff and its findings are fixed (registries: [tools/STANDARD_JOBS.md](tools/STANDARD_JOBS.md), [tools/jobs.md](tools/jobs.md))
 
 
+## Replying to the User
+
+Use the first medium in this list that the content needs, and stop there:
+
+| Content | Medium |
+|---|---|
+| Behaviour that depends on numbers or settings | A throwaway HTML page with live controls, in one file |
+| A lifecycle, flow, decision or structure | A Mermaid diagram per [Diagrams](DOCUMENTATION_GUIDELINES.md#diagrams) |
+| Two or more options compared on two or more attributes | A table |
+| Actions the user does in order | A numbered list, one action and its expected result per step |
+| An answer or a verdict | 1–3 sentences, answer first |
+
+A throwaway page is not documentation. Keep it in a scratch or git-ignored folder and do not commit it.
+
+**Sentence rules** (from ASD-STE100, without its dictionary). Procedures in docs, skills and agents follow them too:
+
+- Write one instruction per sentence, in the imperative and the active voice.
+- Keep procedure sentences to 20 words or fewer and descriptive sentences to 25 or fewer.
+- Use one term for one concept. Do not change to a synonym for variety.
+- Put the result first. Put a warning before the step it applies to.
+
+**Tone:** direct and neutral. No praise, no filler. State verified facts without hedging. Say what is unknown or unverified.
+
+These rules are the minimum. Where the project's method stack sets reply or sentence style, its rules win on conflict.
+
+
 ## Skills and Sub-Agents
 
 Two kinds of specialized instructions:
@@ -76,4 +102,4 @@ A row whose file the project declined (a `declined:` line in `docs/.aidocs-versi
 > **Setup:** See [CREATING_AGENTS.md](CREATING_AGENTS.md) for how to create and register skills and agents.
 
 
-**Last Updated:** 2026-11-22
+**Last Updated:** 2026-12-25

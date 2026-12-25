@@ -58,6 +58,7 @@ Read indexes upfront, read content only when you reach that situation. Documenta
 ### Agents and the Pre-PR Contract
 
 - **Pre-PR documentation contract** — Three outcomes that must hold before any PR opens, whatever workflow produced it: discoveries captured on the wiki, docs updated, `/maintain change` clean. See [AGENTS.md](docs/AGENTS.md).
+- **Reply style** — Agents pick the lightest medium the content needs (sentences, list, table, Mermaid, throwaway HTML) and write ASD-STE100 sentences. See [AGENTS.md](docs/AGENTS.md#replying-to-the-user).
 - **Agents** — Specialized instruction sets for complex domain-specific tasks. Instead of one general-purpose AI handling everything, agents provide focused expertise (issue writing, validation). Full instructions live in `.claude/agents/`; the standard's own are listed in [AGENTS.md](docs/AGENTS.md), the project's own in the registry [skills-and-agents](docs/skills-and-agents.template.md), which routes every AI tool there.
 
 ### Documentation Levels
