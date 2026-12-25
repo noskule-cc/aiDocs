@@ -293,6 +293,12 @@ class SeededDefectTest(unittest.TestCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertReported(errors, "x.md.template:2", "'docs/GUIDE.md'")
 
+    def test_broken_link_in_an_instantiated_wrapper_is_an_error(self):
+        self.repo.manifest["templates"]["x.md.template"] = ".github/x.md"
+        self.repo.write(".github/x.md", "[bad](docs/GUIDE.md)\n", listed=False)
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, ".github/x.md:1", "'docs/GUIDE.md'")
+
     def test_missing_per_project_file_linked_from_outside_docs_is_a_warning(self):
         self.repo.write("README.md", "# Root\n\n[x](docs/testing.md)\n")
         code, errors, warnings = self.repo.check()
