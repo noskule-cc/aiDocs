@@ -181,7 +181,7 @@ def main():
 
 
 def run(args):
-    repo = args.repo or tracker.default_repo()
+    repo = tracker.resolve_repo(args.repo)
     if not REPO_NAME.fullmatch(repo):
         raise Unfinished(f"--repo {repo!r} is not <owner>/<name>")
     owner, name = repo.split("/")
