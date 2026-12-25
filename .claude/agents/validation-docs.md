@@ -11,11 +11,11 @@ Validates documentation quality across docs/ and wiki/ — the judgment half. Th
 
 ## Purpose
 
-Documentation auditing that needs judgment. Run before major releases or quarterly to catch content drift a script can't see: duplicated knowledge, stale claims, misleading prose, structure violations.
+Documentation auditing that needs judgment. Run at the project's cycle-end event (`/maintain full`) to catch content drift a script can't see: duplicated knowledge, stale claims, misleading prose, structure violations.
 
 ## When to Invoke
 
-- Before major releases, or quarterly
+- At the project's cycle-end event, dispatched by `/maintain full`
 - After large documentation changes (the script gates structure; this agent judges content)
 - When the user asks to validate or audit the docs
 

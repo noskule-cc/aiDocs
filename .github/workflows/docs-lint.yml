@@ -1,9 +1,8 @@
 name: Docs Lint
 
-# Link checking is deliberately NOT done here: template docs intentionally
-# reference per-project files (development.md, testing.md, ...) that only
-# exist in consuming projects. The validate-docs agent checks links
-# context-aware instead.
+# check-docs.py checks links. A link to a standardized per-project file
+# (development.md, testing.md, ...) that only exists in consuming projects
+# is a warning, not an error.
 
 on:
   pull_request:

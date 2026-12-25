@@ -22,7 +22,6 @@ Details: [README Quick Start](README.md#quick-start).
 | Plan the next Focus | Pick the goal                              | Opens a milestone, picks unblocked issues from the Ready view, links prerequisites as "blocked by"; closing it runs `/maintain full` |
 | File an issue       | "Create an issue for X"                    | `issue-writer` agent applies your [tracker conventions](docs/issue-tracker.template.md)                                                                    |
 | Get docs written    | Nothing — the pre-PR contract requires it  | Applies [DOCUMENTATION_GUIDELINES.md](docs/DOCUMENTATION_GUIDELINES.md) and the [3-question test](docs/INFORMATION_MINIMALISM.md)                          |
-| Check code health   | "Analyze the code structure"               | `code-analysis` agent interprets the [code-index](docs/tools/jobs.template.md) report                                                                     |
 
 Slash commands and auto-triggering are Claude Code features; other AI tools (Copilot, Cursor, Codex) reach the same instructions through the [skills-and-agents registry](docs/skills-and-agents.template.md).
 
@@ -42,8 +41,8 @@ Slash commands and auto-triggering are Claude Code features; other AI tools (Cop
 | `/setup`               | slash command    | Initial project setup (interview form)                   |
 | `/update-aidocs`       | slash command    | Pull upstream standard updates                           |
 | `/validate-docs`       | slash command    | Validate doc structure and consistency                   |
+| `/maintain`            | slash command    | Dispatch maintenance jobs (`change` or `full`)           |
 | `/documentation`       | slash command    | Documentation writing rules (also auto-applies)          |
 | `issue-writer`         | agent            | Create issues per tracker conventions                    |
-| `code-analysis`        | agent            | Interpret code-index report, recommend improvements      |
 | `validation-docs`      | agent            | Judgment checks on docs (run by `/validate-docs`)        |
 | `validation-llm`       | agent            | Test docs against a fresh LLM                            |

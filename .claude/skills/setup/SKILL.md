@@ -19,7 +19,7 @@ Ask in this order (skip what preflight already answered):
 
 1. **Project** — name and one-sentence description
 2. **Platform / tech stack** — language, framework, build tool, test runner
-3. **AI tools in use** — Claude Code, Copilot, Cursor, Codex? (decides which root wrapper templates to activate: `CLAUDE.md.template`, `copilot-instructions.md.template`, `.cursorrules.template`, `CODEX.md.template`)
+3. **AI tools in use** — Claude Code, Copilot, Cursor, Codex? (decides which root wrapper templates to activate: `CLAUDE.md.template`, `.github/copilot-instructions.md.template`, `.cursorrules.template`, `AGENTS.md.template`. Root `AGENTS.md` is the agents.md-spec wrapper that Codex, Cursor and other tools read natively; no `CODEX.md` exists)
 4. **Wiki** — GitHub Wiki, docs folder, external (Confluence/Notion), or none
 5. **Issue tracking** — GitHub Issues with a Projects v2 board (the Focus board model in `issue-tracker.md`), plain issues, or none. With a board: what do manual tests need (names the Human action test options)?
 6. **Testing** — test categories, commands, and which source paths map to which category (feeds `testing.md`)

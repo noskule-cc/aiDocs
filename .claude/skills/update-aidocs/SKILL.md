@@ -52,6 +52,7 @@ Every shipped file classifies into exactly one of:
    | `docs/subagents/<name>.md` + thin `.claude/agents/<name>.md` wrapper | merge into one full-bodied `.claude/agents/<name>.md` (wrapper frontmatter + doc body) — applies to the project's own agents too |
    | `docs/subagents/index.md` | becomes the filled `docs/skills-and-agents.md` (project-owned registry; links point into `.claude/`) |
    | `docs/subagents/README.md` | replaced by `docs/CREATING_AGENTS.md` |
+   | `docs/tools/code-index/` + `.claude/agents/code-analysis.md` | removed 2026-12: the tool imported modules that were never shipped, so it could not run. Delete both, plus the `code-analysis` row in the filled `skills-and-agents.md` and any generated `docs/code-index/` output. A project that repaired the tool for itself keeps its copy as project-owned |
    | root `CODEX.md` | superseded by root `AGENTS.md` (agents.md spec — read natively by Codex, Cursor and others) |
    | `docs/tools/jobs.md` without trigger classes (pre-2026-08 format) | rebuild in the trigger-class format from `docs/tools/jobs.template.md` (per-change / cycle-end column, Cycle-End Binding), preserving the project's own jobs — confirm with user. Not a mere drift notice: `/maintain` cannot dispatch without this format |
    | `.claude/agents/agent-name.template.md` | rename to `.claude/agents/agent-name.md.template` — the `.md` ending made Claude Code load the blueprint as a live agent |
