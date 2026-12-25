@@ -14,7 +14,7 @@ Full maintenance (`/maintain full`) fires on a real project event, never a calen
 |-----|---------|---------------|-----------|
 | [Check docs (mechanical)](#check-docs) | `python docs/tools/check-docs.py` | per-change | any doc or feature-map change (also runs in CI) |
 | [Validate docs (judgment)](#validate-docs) | Invoke `validation-docs` agent | cycle-end | docs/ or wiki changed since last run |
-| [Triage evals](#triage-evals) | Invoke `validation-llm` agent (Triage Eval Mode) | cycle-end | feature-map, evals, or routing docs changed since last run |
+| [Triage evals](#triage-evals) | `/maintain full` starts fresh readers, then invokes `validation-llm` (Triage Eval Mode) to score them | cycle-end | feature-map, evals, or routing docs changed since last run |
 | [Check tracker](#check-tracker) | `python docs/tools/tracker.py check --project <owner>/<number>` | cycle-end | only with a Projects v2 board; always runs (the board changes outside git) |
 | [Check issues](#check-issues) | `python docs/tools/check-issues.py --repo <owner>/<name>` | cycle-end | only with GitHub issues; always runs (issue state is not in any diff) |
 | [Issue graph](#issue-graph) | `python docs/tools/issue-graph.py <epic> --repo <owner>/<name> --write` | cycle-end | only with GitHub issues; for each open epic whose sub-issues or blocked-by links changed since the last run |
@@ -44,10 +44,10 @@ Judgment checks a script can't do: duplicated knowledge, stale content, wiki str
 
 ### Triage evals
 
-Routing-effectiveness test: bug-report-phrased questions from `evals.md` run against a fresh agent, scored on landing at the expected entry point (with/without `feature-map.md`).
+Routing-effectiveness test: fresh agents answer the bug-report-phrased questions from `evals.md`, with and without `feature-map.md`, and are scored on landing at the expected entry point.
 
-1. Invoke the `validation-llm` agent — Triage Eval Mode runs when `tools/evals.md` exists
-2. Output: hit-rate report per mode, misses diagnosed with navigation traces
+1. `/maintain full` starts the readers and invokes the `validation-llm` agent — see Triage evals in `.claude/skills/maintain/SKILL.md`
+2. Output: both hit counts as measured, each with its number of valid cases, misses diagnosed with navigation traces. A runtime that cannot start a fresh agent reports "not measurable on this runtime" and no number
 
 ### Check tracker
 

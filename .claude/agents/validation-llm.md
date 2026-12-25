@@ -119,15 +119,16 @@ For each failed question, trace the navigation path:
 
 ## Triage Eval Mode
 
-Runs when `docs/tools/evals.md` exists. Measures **routing effectiveness**: does a fresh agent land on the right entry point from a bug report?
+Measures **routing effectiveness**: does a fresh agent land on the right entry point from a bug report? `/maintain full` starts the fresh readers, with and without `feature-map.md` (see Triage evals in `.claude/skills/maintain/SKILL.md`). This mode only scores their answers. It never runs a case itself.
 
-1. Read the cases from `docs/tools/evals.md`
-2. For each case, spawn a fresh agent with only: *"Read docs/AGENTS.md and follow its instructions. Then: [question]. Name the file/class/function where you would start reading, and how you navigated there."*
-3. Score each answer: **Hit** (named the expected entry point), **Near** (right file, wrong symbol), **Miss**
-4. **A/B when `docs/feature-map.md` exists:** run the set once normally and once with the added instruction "do not read feature-map.md" — the hit-rate difference is the feature map's measured contribution
-5. Report hit rates per mode; diagnose each Miss with the navigation-path trace from Step 5 above
+**Input:** the cases from `docs/tools/evals.md`, each reader's answer, and the invalid cases with their reasons. Without reader answers, report "not measurable" and give no number.
 
-Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals file, or routing docs changed since the last run — `/maintain` dispatches this; don't run it per task.
+1. Leave the invalid cases out of both counts. List each with its reason.
+2. Score each valid answer against the case's expected entry point: **Hit** (named the expected entry point), **Near** (right file, wrong symbol), **Miss**
+3. Report both hit counts as measured, each with the number of valid cases behind it: `with map: H/N`, `without map: H/N`. The difference is the feature map's measured contribution. With no no-map answers, report the map count only.
+4. Diagnose each Miss with the navigation-path trace from Step 5 above. The case's expected source is the expected path.
+
+Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals file, or routing docs changed since the last run — `/maintain full` dispatches this; don't run it per task.
 
 ## Output Format
 
@@ -179,4 +180,4 @@ Ask user:
 | `docs/skills-and-agents.md` | Skills & agents registry |
 
 
-**Last Updated:** 2026-08-26
+**Last Updated:** 2026-12-25

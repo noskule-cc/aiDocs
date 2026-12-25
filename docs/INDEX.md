@@ -69,7 +69,7 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 **[tools/evals.md](tools/evals.md)** - Triage eval cases (template: `tools/evals.template.md`)
 
-- Bug-report-phrased questions with expected entry points; run by `validation-llm`
+- Bug-report-phrased questions with expected entry points; run by `/maintain full`, scored by `validation-llm`
 
 
 ## Platform Specific
