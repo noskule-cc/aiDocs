@@ -12,7 +12,7 @@ Full maintenance (`/maintain full`) fires on a real project event, never a calen
 
 | Job | Command | Trigger class | Runs when |
 |-----|---------|---------------|-----------|
-| [Check docs (mechanical)](#check-docs) | `python docs/tools/check-docs.py` | per-change | any doc or feature-map change (also runs in CI) |
+| [Check docs (mechanical)](#check-docs) | `python docs/tools/check-docs.py` | per-change | any doc or feature-map change (runs in CI when [`docs-lint.yml` is installed](../../.claude/skills/setup/SKILL.md#step-2--apply)) |
 | [Validate docs (judgment)](#validate-docs) | Invoke `validation-docs` agent | cycle-end | docs/ or wiki changed since last run |
 | [Triage evals](#triage-evals) | `/maintain full` starts fresh readers, then invokes `validation-llm` (Triage Eval Mode) to score them | cycle-end | feature-map, evals, or routing docs changed since last run |
 | [Check tracker](#check-tracker) | `python docs/tools/tracker.py check --project <owner>/<number>` | cycle-end | only with a Projects v2 board; always runs (the board changes outside git) |
@@ -29,7 +29,7 @@ Full maintenance (`/maintain full`) fires on a real project event, never a calen
 
 ### Check docs
 
-Mechanical structural checks: link resolution (case-sensitive), orphan pages, index consistency, agent-wrapper bindings, template hygiene, standard-set references, feature-map entry-point resolution.
+Mechanical structural checks: link resolution (case-sensitive), orphan pages, index consistency, template hygiene, standard-set references, feature-map entry-point resolution.
 
 1. Run `python docs/tools/check-docs.py`
 2. Exit code non-zero on errors; warnings don't fail the build

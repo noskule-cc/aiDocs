@@ -8,7 +8,7 @@ Routing table for triage. Bug reports speak feature language ("scanning hangs wh
 - **No file inventories** — they rot fast and duplicate grep. Agents trace from the entry point.
 - Behavior and rationale live on the wiki feature page — link, never restate.
 - How to launch and drive a feature lives in the project's verification skill (`.claude/skills/verify/`, `verify-*/` from older generators), if one exists — link, never restate. Gotchas here stay code-level: invariants and symptom hints.
-- Entry points must be grep-able identifiers; `check-docs.py` fails CI when one no longer resolves in the source tree.
+- Entry points must be grep-able identifiers; `check-docs.py` fails when one no longer resolves in the source tree. CI runs it when [`docs-lint.yml` is installed](../.claude/skills/setup/SKILL.md#step-2--apply).
 
 ## Features
 

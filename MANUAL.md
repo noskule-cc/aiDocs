@@ -29,7 +29,7 @@ Slash commands and auto-triggering are Claude Code features; other AI tools (Cop
 ## Periodically — maintain
 
 - `/validate-docs` — judgment checks: duplicated knowledge, stale content, wiki structure
-- `python docs/tools/check-docs.py` — mechanical structural checks (CI runs this on push)
+- `python docs/tools/check-docs.py` — mechanical structural checks (CI runs this when [`docs-lint.yml` is installed](.claude/skills/setup/SKILL.md#step-2--apply))
 - `validation-llm` agent — can a fresh LLM navigate your docs and understand the project?
 - `/update-aidocs` — pull upstream aiDocs changes; your project files are never touched
 
