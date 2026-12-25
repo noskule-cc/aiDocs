@@ -31,8 +31,9 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 ## Reference
 
-**[CREATING_AGENTS.md](CREATING_AGENTS.md)** - Creating specialized AI skills and agents
+**[CREATING_AGENTS.md](CREATING_AGENTS.md)** - Creating specialized AI skills and agents, and when a script does the job instead
 
+- Script or Agent
 - Skills vs. Agents
 - Agent File Format
 - Creating a New Skill or Agent

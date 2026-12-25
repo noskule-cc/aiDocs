@@ -1,6 +1,6 @@
 # Jobs
 
-The project's own jobs and its Cycle-End Binding. **Project-owned.** The jobs the standard ships are in [STANDARD_JOBS.md](STANDARD_JOBS.md), which also explains the trigger classes. `/maintain` dispatches from both tables; add project jobs here with their trigger class, never to the skill.
+The project's own jobs and its Cycle-End Binding. **Project-owned.** The jobs the standard ships are in [STANDARD_JOBS.md](STANDARD_JOBS.md), which also explains the trigger classes. `/maintain` dispatches from both tables; add project jobs here with their trigger class, never to the skill. A check that can fail mechanically is a script that exits non-zero ([Script or Agent](../CREATING_AGENTS.md#script-or-agent)).
 
 ## Cycle-End Binding
 
