@@ -10,6 +10,7 @@ Quick navigation to all docs. Read only what you need, when you need it.
 - Mandatory Reading
 - Situational References
 - Before Opening a PR (documentation contract)
+- Replying to the User (medium, sentence rules, tone)
 - Skills and Sub-Agents (the standard's own; the project's own: [skills-and-agents.md](skills-and-agents.md), template: `skills-and-agents.template.md`)
 
 **[README.md](README.md)** - Human entry point: orientation routing table (fixed; identity lives in the root README, wiki location in `wiki.md`)
@@ -44,6 +45,7 @@ Quick navigation to all docs. Read only what you need, when you need it.
 - The Test (3 questions)
 - Examples
 - When to Document
+- Underlying Principle (state what differs from the default; link the source)
 
 
 ## Tools

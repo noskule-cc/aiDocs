@@ -39,6 +39,7 @@ Before adding any documentation, ask these 3 questions in order:
 | Class table on a wiki feature page       | YES       | YES (code)   | -              | ❌ Roles instead   |
 | Per-OS sections on a wiki page           | NO        | -            | -              | ❌ PLATFORM: inline |
 | How a feature used to work               | NO        | -            | YES (changelog)| 🔗 Reference       |
+| Throwaway explanation page (HTML)        | NO        | -            | -              | ❌ Don't commit; capture the lesson on the wiki |
 
 
 ## When to Document
@@ -69,6 +70,13 @@ Before adding any documentation, ask these 3 questions in order:
 
 This test operationalizes **Information Minimalism**: each piece of documentation must earn its place by adding unique, non-obvious value.
 
+- **Leaving something out means "use the default".** A skilled LLM reader fills every gap with the most likely default. So state every difference from the default, and leave out everything that matches it. If the field has two or more common defaults, state which one the project uses.
+- **A link takes the place of a question.** In live dialog, the reader can ask for more. A subagent brief or a document has no way back to the writer. There, the link to the source is how the reader asks. So every rule points to where its reason or evidence lives.
+
+> Noisy: The app uses Bluetooth Low Energy to connect to heart rate sensors. After connecting, it's important to wait a moment before subscribing to notifications, as some devices may need time. We use a delay of 500ms which seems to work well.
+>
+> Minimal: Coospo H808S: wait 500 ms after connect before subscribing to notifications. Earlier subscriptions fail silently (#123). Polar H10 and Garmin need no delay.
+
 
 ## Benefits
 
@@ -95,4 +103,4 @@ This test operationalizes **Information Minimalism**: each piece of documentatio
 
 
 **License:** Public Domain (CC0) - use freely
-**Last Updated:** 2026-09-19
+**Last Updated:** 2026-12-25
