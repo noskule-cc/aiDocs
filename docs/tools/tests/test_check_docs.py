@@ -36,7 +36,8 @@ def git(root, *args):
 def run_rule(root):
     """Errors the standard-set rule reports for root, from a fresh module."""
     cd = load("check-docs.py")
-    cd.check_standard_set(root, cd.load_manifest(root))
+    manifest = cd.load_manifest(root)
+    cd.check_standard_set(root, manifest, cd.load_declines(root, manifest))
     return cd.errors
 
 
@@ -104,7 +105,7 @@ class StandardSetTest(unittest.TestCase):
         (self.root / "docs/__pycache__/x.pyc").write_text("x", encoding="utf-8")
         self.assertEqual(run_rule(self.root), [])
 
-    def test_stamp_file_skips_the_rule(self):
+    def test_stamp_file_turns_missing_files_into_warnings_not_errors(self):
         build(self.root, extra=["docs/NEW_DOC.md"])
         (self.root / "docs/AGENTS.md").unlink()
         (self.root / "docs/.aidocs-version").write_text("commit: abc\n", encoding="utf-8")
@@ -408,6 +409,127 @@ class SeededDefectTest(unittest.TestCase):
                         "## Situational References\n\n| When | Read |\n"
                         "|---|---|\n| Docs | `INDEX.md` |\n\n"
                         "## Other\n\n| A | `OTHER_GHOST.md` |\n")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+
+STAMP = "docs/.aidocs-version"
+
+
+class ConsumerTest(unittest.TestCase):
+    """A project with the stamp file: it may decline files of the standard
+    (issue #45)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(Path(tmp.name))
+
+    def stamp(self, *declined):
+        self.repo.write(STAMP, "commit: abc\nsource: x\nupdated: 2026-12-25\n"
+                        + "".join(f"declined: {d}\n" for d in declined),
+                        listed=False)
+
+    def assertReported(self, messages, *parts):
+        self.assertTrue(any(all(p in m for p in parts) for m in messages),
+                        f"{parts} not in {messages}")
+
+    def test_link_to_a_declined_missing_file_gives_no_finding(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](testing.md)\n")
+        self.repo.write("README.md", "[x](docs/testing.md)\n")
+        self.stamp("docs/testing.md | no test suite")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_same_link_without_the_decline_is_still_a_warning(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](testing.md)\n")
+        self.stamp()
+        code, errors, warnings = self.repo.check()
+        self.assertEqual((code, errors), (0, []))
+        self.assertReported(warnings, "docs/GUIDE.md:3", "not created yet")
+
+    def test_declined_fixed_file_is_accepted_in_links_and_the_situational_table(self):
+        self.repo.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
+                        "| When | Read |\n|---|---|\n| A | `GUIDE.md` |\n")
+        self.stamp("docs/GUIDE.md | not wanted")
+        (self.repo.root / "docs/GUIDE.md").unlink()
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_declined_link_target_is_an_error_without_the_stamp(self):
+        (self.repo.root / "docs/GUIDE.md").unlink()
+        code, errors, _ = self.repo.check()
+        self.assertEqual(code, 1)
+        self.assertReported(errors, "docs/INDEX.md:3", "broken link 'GUIDE.md'")
+
+    def test_declined_line_without_a_stamp_has_no_effect(self):
+        self.repo.write("docs/other.md", "declined: docs/GUIDE.md | x\n")
+        (self.repo.root / "docs/GUIDE.md").unlink()
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/INDEX.md:3", "broken link 'GUIDE.md'")
+
+    def test_declined_file_that_exists_is_a_stale_decline_error(self):
+        self.repo.write("docs/testing.md", "# Testing\n")
+        self.stamp("docs/testing.md | no test suite")
+        code, errors, _ = self.repo.check()
+        self.assertEqual(code, 1)
+        self.assertReported(errors, STAMP, "docs/testing.md", "no test suite",
+                            "exists")
+
+    def test_declined_path_unknown_to_the_manifest_is_an_error(self):
+        self.stamp("docs/nonsense.md | because", "docs/wiki.template.md | tpl")
+        code, errors, _ = self.repo.check()
+        self.assertEqual(code, 1)
+        self.assertReported(errors, f"{STAMP}:4", "'docs/nonsense.md'",
+                            "not in the standard set")
+        self.assertReported(errors, f"{STAMP}:5", "'docs/wiki.template.md'")
+
+    def test_malformed_declined_lines_are_errors_and_decline_nothing(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](testing.md)\n")
+        self.stamp("docs/testing.md", "docs/testing.md |", "docs/testing.md |   ",
+                   "| no path")
+        code, errors, warnings = self.repo.check()
+        self.assertEqual(code, 1)
+        for lineno in (4, 5, 6, 7):
+            self.assertReported(errors, f"{STAMP}:{lineno}", "path and a reason")
+        self.assertReported(warnings, "docs/GUIDE.md:3", "not created yet")
+
+    def test_reason_may_contain_a_pipe(self):
+        self.stamp("docs/testing.md | no tests | none planned")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_missing_fixed_file_is_a_warning_naming_the_fix(self):
+        self.repo.write("docs/EXTRA.md", "# Extra\n")
+        self.stamp()
+        (self.repo.root / "docs/EXTRA.md").unlink()
+        code, errors, warnings = self.repo.check()
+        self.assertEqual((code, errors), (0, []))
+        self.assertReported(warnings, "docs/EXTRA.md", "/update-aidocs", "decline")
+
+    def test_declined_fixed_file_gives_no_missing_warning(self):
+        self.repo.write("docs/EXTRA.md", "# Extra\n")
+        self.stamp("docs/EXTRA.md | not needed")
+        (self.repo.root / "docs/EXTRA.md").unlink()
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_template_neither_present_nor_instantiated_is_a_warning(self):
+        self.stamp()
+        (self.repo.root / "docs/wiki.template.md").unlink()
+        code, errors, warnings = self.repo.check()
+        self.assertEqual((code, errors), (0, []))
+        self.assertReported(warnings, "docs/wiki.md", "/setup", "decline")
+
+    def test_instantiated_or_declined_template_gives_no_warning(self):
+        self.stamp()
+        (self.repo.root / "docs/wiki.template.md").unlink()
+        self.repo.write("docs/wiki.md", "# Wiki\n", listed=False)
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[w](wiki.md)\n")
+        self.assertEqual(self.repo.check(), (0, [], []))
+        (self.repo.root / "docs/wiki.md").unlink()
+        self.stamp("docs/wiki.md | no wiki")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_unlisted_file_in_a_consumer_is_not_reported(self):
+        self.stamp()
+        self.repo.write("docs/own-notes.md", "# Mine\n", listed=False)
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](own-notes.md)\n")
         self.assertEqual(self.repo.check(), (0, [], []))
 
 
