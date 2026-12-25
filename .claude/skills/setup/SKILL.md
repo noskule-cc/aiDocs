@@ -52,6 +52,7 @@ For each answer, make the corresponding change:
   This is what `/update-aidocs` later diffs against.
 
   Write one `declined:` line per declined file, with the reason after ` | `. The reason is required. The path is repo-relative and names a file the standard knows: the filled path of a template (`docs/feature-map.md`), a per-project file or a fixed file. `check-docs.py` and `/update-aidocs` read these lines. A declined file is not created, and a link to it raises no warning.
+- Decline what the project cannot use. Without GitHub issues: `.claude/agents/issue-writer.md`, `docs/tools/tracker.py`, `docs/tools/check-issues.py`, `docs/tools/issue-graph.py` and `docs/tools/tracker-in-progress.yml`. With plain issues and no Projects board: `docs/tools/tracker.py` and `docs/tools/tracker-in-progress.yml`. Record each as a `declined:` line
 - When `tools/evals` or `feature-map` is declined, remove the Triage evals row and the Triage evals section from the filled `docs/tools/jobs.md`: the job measures what the map adds. No row in `docs/skills-and-agents.md` depends on either file, and the `code-analysis` row no longer exists
 
 ## Step 3 — Validate
