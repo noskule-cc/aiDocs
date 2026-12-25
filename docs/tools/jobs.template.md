@@ -29,7 +29,7 @@ Full maintenance (`/maintain full`) fires on a real project event, never a calen
 
 ### Check docs
 
-Mechanical structural checks: link resolution (case-sensitive), orphan pages, index consistency, agent-wrapper bindings, template hygiene, standard-set references, feature-map entry-point resolution.
+Mechanical structural checks: link resolution (case-sensitive), orphan pages, index consistency, template hygiene, standard-set references, feature-map entry-point resolution.
 
 1. Run `python docs/tools/check-docs.py`
 2. Exit code non-zero on errors; warnings don't fail the build
