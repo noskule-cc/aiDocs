@@ -16,7 +16,7 @@ Commands carry no project values. `tracker.py`, `check-issues.py` and `issue-gra
 | [Check tracker](#check-tracker) | `python docs/tools/tracker.py check` | cycle-end | `docs/tools/tracker.py` exists and `gh variable get TRACKER_PROJECT` returns a board | always (the board changes outside git) |
 | [Check issues](#check-issues) | `python docs/tools/check-issues.py` | cycle-end | `docs/tools/check-issues.py` exists and the repository has issues enabled | always (issue state is not in any diff) |
 | [Issue graph](#issue-graph) | `python docs/tools/issue-graph.py <epic> --write` | cycle-end | the same as Check issues, and `docs/tools/issue-graph.py` exists | for each open epic whose sub-issues or blocked-by links changed since the last run |
-| [Verification map](#verification-map) | `/maintain-verification-skill` (method stack) | cycle-end | `.claude/skills/verify/SKILL.md` exists | app UI or the skill changed since last run |
+| [Verification map](#verification-map) | `/maintain-verification-skill` (method stack) | cycle-end | a verification skill exists: `.claude/skills/verify/SKILL.md`, or `verify-*/SKILL.md` from older generators | app UI or the skill changed since last run |
 
 **Trigger classes:**
 
