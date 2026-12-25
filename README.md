@@ -81,7 +81,7 @@ Mechanical checks run as a script, judgment stays with agents:
 
 - `tools/check-docs.py` — Structural checks on every push: link resolution (case-sensitive), orphan pages, index consistency, agent-wrapper bindings, template hygiene, standard-set references (every template reachable from `INDEX.md` and `/setup`)
 - `validation-docs` — Judgment checks: duplicated knowledge, stale content, wiki structure
-- `validation-llm` — Effectiveness test: can a fresh LLM navigate the docs and correctly understand the project? Its triage eval mode measures routing hit-rate from bug-report-phrased questions (`tools/evals.md`)
+- `validation-llm` — Effectiveness test: can a fresh LLM navigate the docs and correctly understand the project? Its triage eval mode scores the answers of the fresh readers that `/maintain full` starts on bug-report-phrased questions (`tools/evals.md`)
 
 
 ## Project Structure
@@ -119,7 +119,7 @@ docs/
     ├── check-issues.py             # Issue hierarchy checks (types, labels, parents, epics, prose order)
     ├── issue-graph.py              # Work graph of an epic (Mermaid, from blocked-by links)
     ├── tests/                      # Offline tests of the tool scripts (CI)
-    ├── evals.template.md           # Triage eval cases (run by validation-llm)
+    ├── evals.template.md           # Triage eval cases (run by /maintain full)
     └── jobs.template.md            # Runnable jobs registry
 
 AGENTS.md.template,                         # Root wrappers pointing each AI tool at
