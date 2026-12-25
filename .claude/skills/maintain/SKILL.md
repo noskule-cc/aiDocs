@@ -51,8 +51,8 @@ A **reader** is a fresh agent with no conversation context and read-only tools: 
    > Do not open docs/feature-map.md. Exclude it from every search. If you read any part of it, say so.
 
 6. Never give a reader the expected entry point, the expected source, another case or another reader's answer.
-7. Mark a case **invalid** when the no-map reader reports that it read `docs/feature-map.md`, or when either reader read `docs/tools/evals.md`. A search result that shows lines from a file counts as reading it. An invalid case counts in neither hit count.
-8. Invoke `validation-llm` in Triage Eval Mode. Give it the cases, every reader's answer and the invalid cases with their reasons.
+7. Mark a case **invalid** when the no-map reader reports that it read `docs/feature-map.md`, or when either reader read `docs/tools/evals.md`. A search result that shows lines from a file counts as reading it. A reader that returns no answer also makes its case invalid. An invalid case counts in neither hit count.
+8. Invoke `validation-llm` in Triage Eval Mode. Give it the cases, every reader's answer verbatim and the invalid cases with their reasons. Label each answer with its case number and with "map" or "no-map".
 
 ## Rules
 

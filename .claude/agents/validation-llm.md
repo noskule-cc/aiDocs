@@ -126,7 +126,7 @@ Measures **routing effectiveness**: does a fresh agent land on the right entry p
 1. Leave the invalid cases out of both counts. List each with its reason.
 2. Score each valid answer against the case's expected entry point: **Hit** (named the expected entry point), **Near** (right file, wrong symbol), **Miss**
 3. Report both hit counts as measured, each with the number of valid cases behind it: `with map: H/N`, `without map: H/N`. The difference is the feature map's measured contribution. With no no-map answers, report the map count only.
-4. Diagnose each Miss with the navigation-path trace from Step 5 above
+4. Diagnose each Miss with the navigation-path trace from Step 5 above. The case's expected source is the expected path.
 
 Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals file, or routing docs changed since the last run — `/maintain full` dispatches this; don't run it per task.
 
