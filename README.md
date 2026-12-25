@@ -11,7 +11,7 @@ For developers using AI coding assistants. Works with any language, platform, or
   - **/docs** — Developer operations (build, test, run, release)
   - **Wiki** — How the software works (features, architecture, domain concepts)
 - **Skills** — Lightweight auto-triggered and slash-command actions for Claude Code (job runners, documentation rules)
-- **Sub-agents** — Specialized instruction sets for issue writing, code analysis, and documentation validation
+- **Sub-agents** — Specialized instruction sets for issue writing and documentation validation
 - **Jobs registry** — Central list of runnable tasks with triggers for when to run each
 - **Bring your own method** — aiDocs documents the project and prescribes no development workflow. Task organisation, review, testing discipline and PR shape belong to a method stack; [pstack](https://github.com/michael-denyer/pstack-claude) is the recommended one, never a dependency. The single gate aiDocs adds is the pre-PR documentation contract in [AGENTS.md](docs/AGENTS.md)
 - **AI-tool independent** — One entry point for Claude, Copilot, Cursor, and Codex via a single [AGENTS.md](docs/AGENTS.md)
@@ -58,7 +58,7 @@ Read indexes upfront, read content only when you reach that situation. Documenta
 ### Agents and the Pre-PR Contract
 
 - **Pre-PR documentation contract** — Three outcomes that must hold before any PR opens, whatever workflow produced it: discoveries captured on the wiki, docs updated, `/maintain change` clean. See [AGENTS.md](docs/AGENTS.md).
-- **Agents** — Specialized instruction sets for complex domain-specific tasks. Instead of one general-purpose AI handling everything, agents provide focused expertise (issue writing, code analysis, validation). Full instructions live in `.claude/agents/`; the registry [skills-and-agents](docs/skills-and-agents.template.md) routes every AI tool there.
+- **Agents** — Specialized instruction sets for complex domain-specific tasks. Instead of one general-purpose AI handling everything, agents provide focused expertise (issue writing, validation). Full instructions live in `.claude/agents/`; the registry [skills-and-agents](docs/skills-and-agents.template.md) routes every AI tool there.
 
 ### Documentation Levels
 
@@ -90,7 +90,6 @@ Mechanical checks run as a script, judgment stays with agents:
 .claude/
 ├── agents/                             # Full agent instructions (auto-discovered by Claude Code,
 │   ├── agent-name.md.template          #   readable by any AI tool via the registry)
-│   ├── code-analysis.md
 │   ├── issue-writer.md
 │   ├── validation-docs.md
 │   └── validation-llm.md
@@ -120,7 +119,6 @@ docs/
     ├── check-issues.py             # Issue hierarchy checks (types, labels, parents, epics, prose order)
     ├── issue-graph.py              # Work graph of an epic (Mermaid, from blocked-by links)
     ├── tests/                      # Offline tests of the tool scripts (CI)
-    ├── code-index/                 # Code analysis tooling (feeds code-analysis agent)
     ├── evals.template.md           # Triage eval cases (run by validation-llm)
     └── jobs.template.md            # Runnable jobs registry
 

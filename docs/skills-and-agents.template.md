@@ -29,7 +29,6 @@ Full instructions in `.claude/agents/<name>.md`. Claude Code runs them forked; o
 
 | Agent | Purpose | Skill |
 |-------|---------|-------|
-| [`code-analysis`](../.claude/agents/code-analysis.md) | Interpret the auto-generated code-index analysis report | — |
 | [`issue-writer`](../.claude/agents/issue-writer.md) | GitHub issue creation with correct type, labels, project fields | — |
 | [`validation-docs`](../.claude/agents/validation-docs.md) | Validate docs quality (judgment half; script does structure) | `/validate-docs` |
 | [`validation-llm`](../.claude/agents/validation-llm.md) | Test docs effectiveness via LLM knowledge test | — |

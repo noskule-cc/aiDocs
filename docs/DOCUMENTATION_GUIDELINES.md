@@ -61,7 +61,7 @@ Within the axes, every file belongs to exactly one **layer**, which decides who 
 |-------|-------|---------------|-------------|
 | **Fixed standard** | UPPERCASE files | upstream aiDocs, via `/update-aidocs` | `check-docs.py` |
 | **Curated** | filled templates and lowercase project files | the project, by hand | `check-docs.py` + `validation-docs` |
-| **Generated** | code-index reports, code maps | tooling in `docs/tools/` — never hand-edited | regeneration |
+| **Generated** | code maps, dependency overviews | project tooling — never hand-edited | regeneration |
 | **Wiki** | wiki pages | the project, by hand | `validation-docs` (wiki scope) |
 
 **Derivable content is generated, non-derivable content is curated.** If tooling can produce it from code (structure overviews, dependency maps), don't hand-write it — it fails Q2 of the minimalism test and rots. Hand-curate only what code cannot reveal (rationale, feature→code mapping, failure modes).
@@ -76,7 +76,7 @@ flowchart TB
     subgraph DOCS["docs/ — operations/code axis"]
         FIXED["Fixed standard (UPPERCASE)<br/>AGENTS, INDEX, guidelines"]
         CURATED["Curated (lowercase)<br/>development, testing, ..."]
-        GENERATED["Generated<br/>code-index reports"]
+        GENERATED["Generated<br/>code maps"]
     end
     subgraph WIKI["Wiki — feature/behavior axis"]
         PAGES["features-*, architecture-*,<br/>domain pages"]
@@ -248,7 +248,7 @@ diagram in [AGENTS.md](AGENTS.md) is the worked example.
 
 ## Periodic Validation
 
-Invoke the `validation-docs` agent (`.claude/agents/validation-docs.md`) before major releases or quarterly.
+Invoke the `validation-docs` agent (`.claude/agents/validation-docs.md`) at the project's cycle-end event; `/maintain full` dispatches it (see `tools/jobs.md`).
 Invoke the `validation-llm` agent (`.claude/agents/validation-llm.md`) after major restructuring or new project setup.
 Applies to both docs/ and wiki/.
 
