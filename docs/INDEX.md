@@ -62,6 +62,8 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 **tools/issue-graph.py** - Work graph of an epic: sub-issues and blocked-by links as Mermaid, written into the epic body
 
+**tools/update-aidocs.py** - Mechanical half of `/update-aidocs`: `plan` classifies every shipped file against the stamp, `apply` copies what is safe and writes the stamp
+
 **tools/standard-set.json** - The shipped files by class (fixed, templates, per-project); `check-docs.py` reads it
 
 **tools/docs-lint.yml** - GitHub workflow: runs `check-docs.py` on every pull request and on push to the default branch

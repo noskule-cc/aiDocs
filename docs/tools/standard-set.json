@@ -26,8 +26,10 @@
     "docs/tools/tests/test_install.py",
     "docs/tools/tests/test_issue_graph.py",
     "docs/tools/tests/test_tracker.py",
+    "docs/tools/tests/test_update_aidocs.py",
     "docs/tools/tracker-in-progress.yml",
-    "docs/tools/tracker.py"
+    "docs/tools/tracker.py",
+    "docs/tools/update-aidocs.py"
   ],
   "templates": {
     ".cursorrules.template": ".cursorrules",
