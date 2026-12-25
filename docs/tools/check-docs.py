@@ -119,12 +119,15 @@ def link_sources(root: Path, manifest):
             if (p.is_file() and p.name.endswith((".md", ".md.template"))
                     and not SKIP_DIRS & set(parts) and parts[1] != "worktrees"):
                 sources.append((p, p.parent))
-    for name in ("README.md", "MANUAL.md", "AGENTS.md"):
+    for name in ("README.md", "MANUAL.md"):
         if (root / name).is_file():
             sources.append((root / name, root))
     for tpl, filled in manifest["templates"].items():
-        if not tpl.startswith("docs/") and (root / tpl).is_file():
-            sources.append((root / tpl, (root / filled).parent))
+        if tpl.startswith("docs/"):
+            continue
+        for name in (tpl, filled):  # the template upstream, its copy after /setup
+            if (root / name).is_file():
+                sources.append((root / name, (root / filled).parent))
     return sources
 
 
