@@ -314,6 +314,35 @@ class SeededDefectTest(unittest.TestCase):
             self.repo.write(path, "[x](GONE.md)\n", listed=False)
         self.assertEqual(self.repo.check(), (0, [], []))
 
+    def test_anchor_matching_no_heading_in_the_target_is_an_error(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](INDEX.md#nowhere)\n")
+        _, errors, _ = self.repo.check()
+        self.assertEqual(len(errors), 1, errors)
+        self.assertReported(errors, "docs/GUIDE.md:3", "'#nowhere'",
+                            "docs/INDEX.md")
+
+    def test_anchor_matching_no_heading_in_the_same_file_is_an_error(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](#nowhere)\n")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, "docs/GUIDE.md:3", "'#nowhere'")
+
+    def test_anchors_follow_the_github_slug_rule(self):
+        self.repo.write("docs/GUIDE.md", "# Guide\n\n"
+                        "## Why `a_b` & [more](GUIDE.md)?\n\n## Same\n\n## Same\n\n"
+                        "```\n# Fenced\n```\n\n"
+                        "[a](#why-a_b--more)\n[b](#same)\n[c](#same-1)\n"
+                        "[d](INDEX.md#index)\n[e](#WHY-a_b--more)\n"
+                        "[f](#fenced)\n[g](#same-2)\n")
+        _, errors, _ = self.repo.check()
+        self.assertEqual(len(errors), 2, errors)
+        self.assertReported(errors, "'#fenced'")
+        self.assertReported(errors, "'#same-2'")
+
+    def test_anchor_on_a_non_markdown_target_is_not_checked(self):
+        self.repo.write("src/app.py", "x = 1\n")
+        self.repo.write("README.md", "[x](src/app.py#L10)\n")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
 
 if __name__ == "__main__":
     unittest.main()
