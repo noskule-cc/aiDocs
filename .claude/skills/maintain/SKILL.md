@@ -33,6 +33,27 @@ The incremental battery. Invoked at the project's cycle-end event (see the Cycle
 
 6. On an unchanged repo, run nothing and say so
 
+## Triage evals (full only)
+
+The registry's Triage evals job measures how much `docs/feature-map.md` helps a fresh agent find the code for a bug report. You run the readers. The `validation-llm` agent only scores their answers.
+
+A **reader** is a fresh agent with no conversation context and read-only tools: read, search and list files, nothing that writes. On Claude Code, start each reader with the `Agent` tool and a read-only type such as `Explore`.
+
+1. If this runtime cannot start a fresh agent, report "Triage evals: not measurable on this runtime" and give no number. Never answer a case yourself and never estimate. This is a skip, not a failure.
+2. Read the cases from `docs/tools/evals.md`.
+3. For each case, start a **map reader**. When `docs/feature-map.md` exists, also start a **no-map reader**. Start all readers in parallel.
+4. Give each reader only this brief, with the case's question filled in:
+
+   > Read docs/AGENTS.md and follow its instructions. Then answer this bug report: [question]. Name the file and the class or function where you would start reading, and how you navigated there. Do not open docs/tools/evals.md. End with a list of every file you opened or searched.
+
+5. Add these sentences to the no-map reader's brief only:
+
+   > Do not open docs/feature-map.md. Exclude it from every search. If you read any part of it, say so.
+
+6. Never give a reader the expected entry point, the expected source, another case or another reader's answer.
+7. Mark a case **invalid** when the no-map reader reports that it read `docs/feature-map.md`, or when either reader read `docs/tools/evals.md`. A search result that shows lines from a file counts as reading it. An invalid case counts in neither hit count.
+8. Invoke `validation-llm` in Triage Eval Mode. Give it the cases, every reader's answer and the invalid cases with their reasons.
+
 ## Rules
 
 - Costs stay proportional to churn: never expand scope beyond what the diff or stamp range triggers
