@@ -383,6 +383,27 @@ class SeededDefectTest(unittest.TestCase):
         _, errors, _ = self.repo.check()
         self.assertReported(errors, "docs/wiki.template.md", "docs/INDEX.md")
 
+    def test_ghost_path_in_the_situational_table_is_an_error(self):
+        self.repo.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
+                        "| When | Read |\n|---|---|\n| Docs | `GHOST.md` |\n")
+        _, errors, _ = self.repo.check()
+        self.assertEqual(len(errors), 1, errors)
+        self.assertReported(errors, "docs/AGENTS.md:7", "'GHOST.md'")
+
+    def test_situational_table_accepts_existing_and_per_project_paths(self):
+        self.repo.write(AGENTS_DOC, "# Agents\n\n## Situational References\n\n"
+                        "| When | Read |\n|---|---|\n"
+                        "| A | `GUIDE.md`, `testing.md`, `wiki.md` |\n"
+                        "| B | `.claude/agents/helper.md` |\n")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
+    def test_ghost_path_outside_the_situational_table_is_not_checked(self):
+        self.repo.write(AGENTS_DOC, "# Agents\n\nSee `GHOST.md`.\n\n"
+                        "## Situational References\n\n| When | Read |\n"
+                        "|---|---|\n| Docs | `INDEX.md` |\n\n"
+                        "## Other\n\n| A | `OTHER_GHOST.md` |\n")
+        self.assertEqual(self.repo.check(), (0, [], []))
+
 
 if __name__ == "__main__":
     unittest.main()

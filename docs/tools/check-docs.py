@@ -313,6 +313,27 @@ def check_standard_references(root: Path, manifest):
             error(f"{tpl}: '{stem}' not referenced in the setup skill")
 
 
+def check_situational_table(root: Path, docs: Path, manifest):
+    """A backticked .md path in the docs/AGENTS.md situational table names a
+    file that exists or one /setup creates. Only that table is checked."""
+    agents = docs / "AGENTS.md"
+    if not agents.is_file():
+        return
+    names = per_project_names(manifest)
+    in_section = False
+    for lineno, line in enumerate(
+            agents.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if line.startswith("#"):
+            in_section = line.lstrip("# ").strip() == "Situational References"
+        if not (in_section and line.lstrip().startswith("|")):
+            continue
+        for token in re.findall(r"`([^`\s]+\.md)`", line):
+            if (token not in names and not (docs / token).is_file()
+                    and not (root / token).is_file()):
+                error(f"docs/AGENTS.md:{lineno}: '{token}' names no file "
+                      f"and is not a per-project file")
+
+
 def check_template_copies(root: Path, docs: Path):
     """Templates are instantiate-and-delete: never next to their filled copy."""
     for area in (docs, root / ".claude"):
@@ -382,6 +403,7 @@ def main(argv=None):
     check_registration(root, docs)
     check_feature_map(root, docs)
     check_standard_references(root, manifest)
+    check_situational_table(root, docs, manifest)
     check_template_copies(root, docs)
     check_standard_set(root, manifest)
 
