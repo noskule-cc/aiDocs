@@ -329,6 +329,19 @@ class Run(unittest.TestCase):
             self.assertEqual(out, "")
         self.assertEqual(self.calls, [])
 
+    def test_without_repo_the_environment_names_the_repository(self):
+        with mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": REPO}):
+            code, out = self.run_main([self.page([node(1, type="Bug")])], [])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls[0]["name"], REPO.split("/")[1])
+
+    def test_without_repo_and_nowhere_to_find_one_exits_2_naming_the_ways(self):
+        with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(ci.tracker, "gh_value", return_value=None):
+            code, _ = self.run_main([], [])
+        self.assertEqual(code, 2)
+        self.assertIn("--repo", self.err)
+        self.assertIn("GITHUB_REPOSITORY", self.err)
+
     def test_a_repository_that_is_not_found_exits_2(self):
         code, _ = self.run_main([{"repository": None}], ["--repo", REPO])
         self.assertEqual(code, 2)

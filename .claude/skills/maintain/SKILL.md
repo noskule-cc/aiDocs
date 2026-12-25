@@ -4,7 +4,9 @@ description: Dispatch maintenance jobs from the jobs registry. Use "/maintain ch
 argument-hint: "change | full"
 ---
 
-Dispatch maintenance from the jobs registry — `docs/tools/jobs.md`, falling back to `docs/tools/jobs.template.md` in the standard repo. **Never hardcode the job list**: the registry is the single source of truth for what exists and when it fires; new maintenance elements are added there, not here. If no registry exists, say so and stop.
+Dispatch maintenance from two registries: the standard jobs in `docs/tools/STANDARD_JOBS.md`, then the project's own jobs in `docs/tools/jobs.md` (falling back to `docs/tools/jobs.template.md` in the standard repo). Together they are the **registry**. **Never hardcode the job list**: the registries are the single source of truth for what exists and when it fires; new maintenance elements are added there, not here. If neither registry exists, say so and stop.
+
+A standard job runs only when its "Applies when" fact is true. Check each fact with a command or a file test. When it is false, skip the job and report the fact that failed. Never skip a job without that line. A project row whose name says placeholder is the template's example: skip it and say so.
 
 Report one consolidated result at the end: which jobs ran, which were skipped and why, and failures with their output. No silent skips.
 
@@ -18,7 +20,7 @@ Diff-scoped, cheap, deterministic. Never run cycle-end jobs here.
 
 ## Scope: full (cycle-end)
 
-The incremental battery. Invoked at the project's cycle-end event (see the Cycle-End Binding in the registry) or before a release — never per task.
+The incremental battery. Invoked at the project's cycle-end event (see the Cycle-End Binding in `docs/tools/jobs.md`) or before a release — never per task.
 
 1. Read the last-run stamp `docs/.maintain-last-run`; if missing, treat everything as changed (first adoption and pre-release get the full battery)
 2. Compute what changed since the stamp: `git diff --name-only <stamp-commit>..HEAD`
@@ -35,7 +37,7 @@ The incremental battery. Invoked at the project's cycle-end event (see the Cycle
 
 ## Triage evals (full only)
 
-The registry's Triage evals job measures how much `docs/feature-map.md` helps a fresh agent find the code for a bug report. You run the readers. The `validation-llm` agent only scores their answers.
+The Triage evals job in `docs/tools/STANDARD_JOBS.md` measures how much `docs/feature-map.md` helps a fresh agent find the code for a bug report. You run the readers. The `validation-llm` agent only scores their answers.
 
 A **reader** is a fresh agent with no conversation context and read-only tools: read, search and list files, nothing that writes. On Claude Code, start each reader with the `Agent` tool and a read-only type such as `Explore`.
 

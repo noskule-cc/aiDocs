@@ -13,18 +13,22 @@ Reads the GitHub Projects v2 board, and moves issues on it:
   review   move an issue to Review unless it is already further along
            (both run by the tracker-in-progress workflow: branch push, PR opened)
 
+--project and --repo are optional. Each is the flag, then the environment (TRACKER_PROJECT,
+GITHUB_REPOSITORY), then GitHub itself (the repository variable TRACKER_PROJECT, `gh repo view`).
+
 Stdlib only; talks to GitHub through the `gh` CLI (must be logged in).
 
 Usage:
-  python docs/tools/tracker.py status  --project <owner>/<number> [--repo <owner>/<name>]
-  python docs/tools/tracker.py check   --project <owner>/<number> [--repo <owner>/<name>] [--fix]
-  python docs/tools/tracker.py roadmap --project <owner>/<number> [--repo <owner>/<name>] [--out FILE]
-  python docs/tools/tracker.py set <issue> <column> [--action <Human action>] --project <owner>/<number> [--repo <owner>/<name>]
-  python docs/tools/tracker.py start|review <issue> --project <owner>/<number> [--repo <owner>/<name>]
+  python docs/tools/tracker.py status  [--project <owner>/<number>] [--repo <owner>/<name>]
+  python docs/tools/tracker.py check   [--project <owner>/<number>] [--repo <owner>/<name>] [--fix]
+  python docs/tools/tracker.py roadmap [--project <owner>/<number>] [--repo <owner>/<name>] [--out FILE]
+  python docs/tools/tracker.py set <issue> <column> [--action <Human action>] [--project <owner>/<number>] [--repo <owner>/<name>]
+  python docs/tools/tracker.py start|review <issue> [--project <owner>/<number>] [--repo <owner>/<name>]
 """
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -113,12 +117,44 @@ def owner_kind(owner):
     return "organization" if result.stdout.strip() == "Organization" else "user"
 
 
-def default_repo():
-    result = subprocess.run(["gh", "repo", "view", "--json", "nameWithOwner",
-                             "--jq", ".nameWithOwner"], capture_output=True, text=True)
-    if result.returncode != 0:
-        sys.exit("No --repo given and `gh repo view` found no repository here")
-    return result.stdout.strip()
+def gh_value(*cmd):
+    """Stdout of a command that may be absent or fail: the text, or None."""
+    try:
+        result = subprocess.run(list(cmd), capture_output=True, text=True, encoding="utf-8")
+    except OSError:
+        return None
+    return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else None
+
+
+REMOTE = re.compile(r"github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
+BOARD = re.compile(r"[^/\s]+/[0-9]+")
+
+
+def resolve_repo(flag=None):
+    """The repository, as <owner>/<name>: --repo, then GITHUB_REPOSITORY (set by GitHub
+    Actions), then `gh repo view`, then the origin remote. Exits naming all four ways."""
+    repo = (flag or os.environ.get("GITHUB_REPOSITORY")
+            or gh_value("gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"))
+    if not repo:
+        remote = REMOTE.search(gh_value("git", "config", "--get", "remote.origin.url") or "")
+        repo = remote and f"{remote[1]}/{remote[2]}"
+    if not repo:
+        sys.exit("No repository found. Pass --repo <owner>/<name>, set GITHUB_REPOSITORY, "
+                 "or run in a clone that `gh repo view` or the origin remote names.")
+    return repo
+
+
+def resolve_project(flag=None, repo=None):
+    """The board, as <owner>/<number>: --project, then TRACKER_PROJECT in the environment,
+    then the repository variable TRACKER_PROJECT. Exits naming all three ways."""
+    project = (flag or os.environ.get("TRACKER_PROJECT")
+               or gh_value("gh", "variable", "get", "TRACKER_PROJECT", *(["--repo", repo] if repo else [])))
+    if not project:
+        sys.exit("No board found. Pass --project <owner>/<number>, set TRACKER_PROJECT, "
+                 "or set the repository variable: gh variable set TRACKER_PROJECT --body <owner>/<number>")
+    if not BOARD.fullmatch(project):
+        sys.exit(f"The board {project!r} is not <owner>/<number>")
+    return project
 
 
 FENCE_INDENT = r"(?: {0,3}>)* {0,3}"
@@ -525,13 +561,15 @@ def main():
     parser.add_argument("issue", nargs="?", type=int, help="set/start/review: the issue number")
     parser.add_argument("column", nargs="?", help="set: the Status column")
     parser.add_argument("--action", help=f"set: the {HUMAN_FIELD} for Test or {NEEDS_DECISION}")
-    parser.add_argument("--project", required=True, help="<owner>/<project number>")
-    parser.add_argument("--repo", help="<owner>/<name>; default: the current repository")
+    parser.add_argument("--project", help="<owner>/<project number>; default: $TRACKER_PROJECT, then the "
+                        "repository variable TRACKER_PROJECT")
+    parser.add_argument("--repo", help="<owner>/<name>; default: $GITHUB_REPOSITORY, then the current repository")
     parser.add_argument("--out", help="roadmap: write the Mermaid block to this file")
     parser.add_argument("--fix", action="store_true",
                         help="check: clear Human action left on a column that carries none")
     args = parser.parse_args()
-    repo = args.repo or default_repo()
+    repo = resolve_repo(args.repo)
+    args.project = resolve_project(args.project, repo)
     if args.command in ("set", "start", "review"):
         if args.issue is None or (args.command == "set") != bool(args.column):
             parser.error("usage: set <issue> <column> | start <issue> | review <issue>")

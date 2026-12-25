@@ -277,7 +277,7 @@ def main():
     tracker.utf8_output()
     issues = []
     try:
-        repos = args.repo or [tracker.default_repo()]
+        repos = args.repo or [tracker.resolve_repo()]
         for repo in repos:
             if not REPO_NAME.fullmatch(repo):
                 raise ApiError(f"--repo {repo!r} is not <owner>/<name>")

@@ -23,7 +23,7 @@ Details: [README Quick Start](README.md#quick-start).
 | File an issue       | "Create an issue for X"                    | `issue-writer` agent applies your [tracker conventions](docs/issue-tracker.template.md)                                                                    |
 | Get docs written    | Nothing — the pre-PR contract requires it  | Applies [DOCUMENTATION_GUIDELINES.md](docs/DOCUMENTATION_GUIDELINES.md) and the [3-question test](docs/INFORMATION_MINIMALISM.md)                          |
 
-Slash commands and auto-triggering are Claude Code features; other AI tools (Copilot, Cursor, Codex) reach the same instructions through the [skills-and-agents registry](docs/skills-and-agents.template.md).
+Slash commands and auto-triggering are Claude Code features; other AI tools (Copilot, Cursor, Codex) reach the same instructions through the skill and agent listing in [AGENTS.md](docs/AGENTS.md#skills-and-sub-agents) and the project's [skills-and-agents registry](docs/skills-and-agents.template.md).
 
 
 ## Periodically — maintain

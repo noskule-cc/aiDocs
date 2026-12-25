@@ -239,6 +239,18 @@ class Run(unittest.TestCase):
         run.assert_not_called()
         self.graphql.assert_not_called()
 
+    def test_without_repo_the_environment_names_the_repository(self):
+        with mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "acme/app"}):
+            code, out, _ = self.run_main(["1"], epic(node(2)))
+        self.assertEqual(code, 0)
+        self.assertIn("flowchart LR", out)
+
+    def test_without_repo_and_nowhere_to_find_one_exits_2_naming_the_ways(self):
+        with mock.patch.dict("os.environ", {}, clear=True), mock.patch.object(ig.tracker, "gh_value", return_value=None):
+            code, _, _ = self.run_main(["1"], epic())
+        self.assertEqual(code, 2)
+        self.assertIn("GITHUB_REPOSITORY", self.err)
+
     def test_output_survives_a_cp1252_redirect(self):
         raw = io.BytesIO()
         out = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")

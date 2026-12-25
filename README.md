@@ -12,7 +12,7 @@ For developers using AI coding assistants. Works with any language, platform, or
   - **Wiki** — How the software works (features, architecture, domain concepts)
 - **Skills** — Lightweight auto-triggered and slash-command actions for Claude Code (job runners, documentation rules)
 - **Sub-agents** — Specialized instruction sets for issue writing and documentation validation
-- **Jobs registry** — Central list of runnable tasks with triggers for when to run each
+- **Jobs registry** — The standard's jobs and the project's own, each with a trigger for when to run it
 - **Bring your own method** — aiDocs documents the project and prescribes no development workflow. Task organisation, review, testing discipline and PR shape belong to a method stack; [pstack](https://github.com/michael-denyer/pstack-claude) is the recommended one, never a dependency. The single gate aiDocs adds is the pre-PR documentation contract in [AGENTS.md](docs/AGENTS.md)
 - **AI-tool independent** — One entry point for Claude, Copilot, Cursor, and Codex via a single [AGENTS.md](docs/AGENTS.md)
 
@@ -58,7 +58,7 @@ Read indexes upfront, read content only when you reach that situation. Documenta
 ### Agents and the Pre-PR Contract
 
 - **Pre-PR documentation contract** — Three outcomes that must hold before any PR opens, whatever workflow produced it: discoveries captured on the wiki, docs updated, `/maintain change` clean. See [AGENTS.md](docs/AGENTS.md).
-- **Agents** — Specialized instruction sets for complex domain-specific tasks. Instead of one general-purpose AI handling everything, agents provide focused expertise (issue writing, validation). Full instructions live in `.claude/agents/`; the registry [skills-and-agents](docs/skills-and-agents.template.md) routes every AI tool there.
+- **Agents** — Specialized instruction sets for complex domain-specific tasks. Instead of one general-purpose AI handling everything, agents provide focused expertise (issue writing, validation). Full instructions live in `.claude/agents/`; the standard's own are listed in [AGENTS.md](docs/AGENTS.md), the project's own in the registry [skills-and-agents](docs/skills-and-agents.template.md), which routes every AI tool there.
 
 ### Documentation Levels
 
@@ -73,7 +73,7 @@ Read indexes upfront, read content only when you reach that situation. Documenta
 
 ### Jobs Registry
 
-A central registry of runnable tasks — validation, documentation checks, evals — with a trigger class per job (**per-change** or **cycle-end**). The `/maintain` skill dispatches from the registry: `change` runs diff-scoped checks before each PR, `full` runs the judgment/eval battery at the project's cycle-end event (Focus close, milestone close, or pre-release), incrementally scoped to what changed since the last run. LLMs check [tools/jobs.md](docs/tools/jobs.template.md) to discover what's available.
+A central registry of runnable tasks — validation, documentation checks, evals — with a trigger class per job (**per-change** or **cycle-end**). The `/maintain` skill dispatches from the registry: `change` runs diff-scoped checks before each PR, `full` runs the judgment/eval battery at the project's cycle-end event (Focus close, milestone close, or pre-release), incrementally scoped to what changed since the last run. The standard's jobs live in the fixed [tools/STANDARD_JOBS.md](docs/tools/STANDARD_JOBS.md), so an update corrects them; the project's own jobs and its cycle-end binding live in [tools/jobs.md](docs/tools/jobs.template.md). LLMs check both to discover what's available.
 
 ### Validation
 
@@ -112,7 +112,7 @@ docs/
 ├── issue-tracker.template.md       # Issue tracker conventions
 ├── wiki.template.md                # Wiki setup and configuration
 ├── changelog.template.md           # Release history template
-├── skills-and-agents.template.md   # Registry routing every AI tool to .claude/
+├── skills-and-agents.template.md   # The project's own skills and agents, routing every AI tool to .claude/
 ├── CREATING_AGENTS.md              # How to create and register skills and agents
 └── tools/
     ├── check-docs.py               # Mechanical structural checks
@@ -121,9 +121,10 @@ docs/
     ├── issue-graph.py              # Work graph of an epic (Mermaid, from blocked-by links)
     ├── update-aidocs.py            # Plan and apply an upstream update (used by /update-aidocs)
     ├── standard-set.json           # The shipped files, by class (read by check-docs.py)
+    ├── STANDARD_JOBS.md            # The standard's own jobs (fixed)
     ├── tests/                      # Offline tests of the tool scripts (CI)
     ├── evals.template.md           # Triage eval cases (run by /maintain full)
-    └── jobs.template.md            # Runnable jobs registry
+    └── jobs.template.md            # The project's own jobs and cycle-end binding
 
 AGENTS.md.template,                         # Root wrappers pointing each AI tool at
 CLAUDE.md.template, .cursorrules.template,  # docs/AGENTS.md — rename to activate.

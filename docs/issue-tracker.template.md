@@ -144,7 +144,7 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 
 ### Board script
 
-`python docs/tools/tracker.py <command> --project <owner>/<number>`. Columns and fields are found by name, so no IDs are needed:
+`python docs/tools/tracker.py <command>`. The board is `--project <owner>/<number>`, else `$TRACKER_PROJECT`, else the repository variable `TRACKER_PROJECT`; the repository is `--repo`, else `$GITHUB_REPOSITORY`, else the clone's own. Columns and fields are found by name, so no IDs are needed:
 
 | Command   | Shows |
 |-----------|-------|
