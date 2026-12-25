@@ -57,7 +57,7 @@ For each answer, make the corresponding change:
 ## Step 3 — Validate
 
 1. Run `/validate-docs` and fix what it reports
-2. Recommend running the `validation-llm` agent to verify a fresh LLM can navigate the result
+2. Recommend running the Knowledge Test to verify a fresh LLM can navigate the result (see [Running the Knowledge Test](../../agents/validation-llm.md#running-the-knowledge-test))
 3. Summarize: files created, files filled, open TODOs
 
 ## Rules

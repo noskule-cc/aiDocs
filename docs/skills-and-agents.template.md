@@ -31,7 +31,7 @@ Full instructions in `.claude/agents/<name>.md`. Claude Code runs them forked; o
 |-------|---------|-------|
 | [`issue-writer`](../.claude/agents/issue-writer.md) | GitHub issue creation with correct type, labels, project fields | — |
 | [`validation-docs`](../.claude/agents/validation-docs.md) | Validate docs quality (judgment half; script does structure) | `/validate-docs` |
-| [`validation-llm`](../.claude/agents/validation-llm.md) | Test docs effectiveness via LLM knowledge test | — |
+| [`validation-llm`](../.claude/agents/validation-llm.md) | Write and score the docs knowledge test; the invoking session starts the reader ([procedure](../.claude/agents/validation-llm.md#running-the-knowledge-test)) | — |
 
 > Add your project's agents here (database, devices, UI patterns, test writers, ...)
 
