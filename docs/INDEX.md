@@ -61,6 +61,8 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 **tools/issue-graph.py** - Work graph of an epic: sub-issues and blocked-by links as Mermaid, written into the epic body
 
+**tools/standard-set.json** - The shipped files by class (fixed, templates, per-project); `check-docs.py` reads it
+
 **tools/tracker-in-progress.yml** - GitHub workflow: the first push of `<type>/<N>-<slug>` moves #N to In Progress, its PR to Review
 
 - Copied to `.github/workflows/`; needs the `TRACKER_PROJECT` variable and a `PROJECT_TOKEN` secret

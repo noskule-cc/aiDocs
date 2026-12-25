@@ -18,10 +18,10 @@ Any change to the standard **set** — adding, renaming, or retiring a doc, temp
 - [ ] `docs/INDEX.md` — entry added/updated/removed
 - [ ] `docs/AGENTS.md` — situational-reference row, if the file answers a situation
 - [ ] `.claude/skills/setup/SKILL.md` — instantiation list and interview, if per-project
-- [ ] `docs/tools/check-docs.py` — `PER_PROJECT` set and any rule that names files
+- [ ] `docs/tools/standard-set.json` — file listed under `fixed`, `templates` or `per_project`. `check-docs.py` derives its per-project set from it
 - [ ] `docs/tools/jobs.template.md` — registry row, if runnable
 - [ ] `docs/skills-and-agents.template.md` — registry row, if a skill or agent
 - [ ] `README.md` — Project Structure tree and feature lists
 - [ ] `/update-aidocs` ownership — casing signals the update contract (UPPERCASE / `*.template.md` = upstream-owned)
 
-`check-docs.py` enforces the mechanical half (every shipped template referenced from `INDEX.md` and the setup skill; skills/agents registered). The rest is this checklist — run through it in the PR description.
+`check-docs.py` enforces the mechanical half (every shipped template referenced from `INDEX.md` and the setup skill; skills/agents registered; every shipped file listed in `standard-set.json` and every listed file present). The rest is this checklist — run through it in the PR description.
