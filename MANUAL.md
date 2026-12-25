@@ -30,7 +30,7 @@ Slash commands and auto-triggering are Claude Code features; other AI tools (Cop
 
 - `/validate-docs` — judgment checks: duplicated knowledge, stale content, wiki structure
 - `python docs/tools/check-docs.py` — mechanical structural checks (CI runs this when [`docs-lint.yml` is installed](.claude/skills/setup/SKILL.md#step-2--apply))
-- `validation-llm` agent — can a fresh LLM navigate your docs and understand the project?
+- Knowledge Test — can a fresh LLM navigate your docs and understand the project? Your session starts the reader, and the `validation-llm` agent scores it (see [Running the Knowledge Test](.claude/agents/validation-llm.md#running-the-knowledge-test))
 - `/update-aidocs` — pull upstream aiDocs changes; your project files are never touched
 
 
@@ -45,4 +45,4 @@ Slash commands and auto-triggering are Claude Code features; other AI tools (Cop
 | `/documentation`       | slash command    | Documentation writing rules (also auto-applies)          |
 | `issue-writer`         | agent            | Create issues per tracker conventions                    |
 | `validation-docs`      | agent            | Judgment checks on docs (run by `/validate-docs`)        |
-| `validation-llm`       | agent            | Test docs against a fresh LLM                            |
+| `validation-llm`       | agent            | Write and score the Knowledge Test                       |

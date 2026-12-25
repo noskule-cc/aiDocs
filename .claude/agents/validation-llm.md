@@ -1,13 +1,33 @@
 ---
 name: validation-llm
-description: Tests documentation effectiveness by quizzing a fresh LLM agent
+description: Writes and scores a knowledge test of the docs. The invoking session starts the fresh reader; read "Running the Knowledge Test" in this file before invoking
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
 # validation-llm
 
-Tests whether documentation actually works for LLMs by introducing a fresh agent to the project and verifying its understanding.
+Tests whether documentation actually works for LLMs: a fresh reader answers questions through the docs, and this agent scores the answers.
+
+
+## Running the Knowledge Test
+
+This section is for the session that invokes this agent. You run the reader. The `validation-llm` agent writes the questions and scores the answers. It never starts an agent. If you are `validation-llm`, skip to Purpose.
+
+A **reader** is a fresh agent with no conversation context and read-only tools: read, search and list files, nothing that writes. On Claude Code, start the reader with the `Agent` tool and a read-only type such as `Explore`.
+
+1. If this runtime cannot start a fresh agent, report "Knowledge Test: not measurable on this runtime" and give no score. Never answer the questions yourself and never estimate.
+2. Invoke `validation-llm` in Question Set Mode. It returns numbered questions, each with its expected answer, source file and expected path. Keep the set in this session. Do not write it to a file.
+3. Start one reader. Give it only this brief, with the questions filled in, numbered, without their expected answers:
+
+   > Read docs/AGENTS.md and follow its instructions. Then answer the questions below from the project's documentation. For each question, give your answer, the file that states it, and how you navigated there. If you cannot find an answer, write "not found" and do not guess. Do not open docs/validation-llm-report.md. End with a list of every file you opened or searched.
+   >
+   > [questions]
+
+4. Never give the reader an expected answer, a source file, an expected path or a hint.
+5. The run is **invalid** when the reader read `docs/validation-llm-report.md`, when the reader returned no answers, or when the reader got more than the brief. A search result that shows lines from a file counts as reading it. An invalid run gets no score. Report it with its reason.
+6. For a valid run, invoke `validation-llm` in Scoring Mode. Give it the question set and the reader's reply verbatim.
+7. Show the user the report and offer to: fix the navigation gaps, save the report to `docs/validation-llm-report.md`, and run the test again after fixes.
 
 
 ## Purpose
@@ -15,28 +35,20 @@ Tests whether documentation actually works for LLMs by introducing a fresh agent
 Integration test for the documentation system. While validation-docs checks structural correctness (links, indexes, orphans), this agent tests **effectiveness** — can an LLM navigate the docs and come out with correct project understanding?
 
 
-## Responsibilities
-
-- Introduce a fresh LLM to the project via the standard entry point (AGENTS.md)
-- Generate project-specific knowledge questions
-- Evaluate LLM responses against expected answers
-- Identify navigation gaps where the LLM gets lost
-- Report documentation blind spots
-
-
 ## When to Invoke
 
 - After major documentation restructuring
 - When setting up aiDocs in a new project
-- Onboarding verification (does the docs structure work?)
 - When user requests LLM readiness check
 
 
-## Validation Process
+## Question Set Mode
+
+Returns the question set in your reply. Write no file. You never answer the questions as the reader.
 
 ### Step 1: Prepare Ground Truth
 
-Before testing, build expected answers from the documentation:
+Build expected answers from the documentation. Skip a file that does not exist, and its questions:
 
 ```
 1. Read development.md → extract tech stack, architecture
@@ -46,9 +58,6 @@ Before testing, build expected answers from the documentation:
 5. Read skills-and-agents.md → extract available skills and agents
 6. Read wiki index (if exists) → extract domain concepts
 ```
-
-Compile a question-answer set from this content.
-
 
 ### Step 2: Define Knowledge Questions
 
@@ -78,21 +87,21 @@ Generate questions across these categories:
 - Architecture questions from development docs
 - Questions about constraints and rationale found in code
 
+Number each question. Give each its expected answer, the source file and the expected path (AGENTS.md → situational ref → target doc). A fact found only in code has the code file as its source.
 
-### Step 3: Run the Test
 
-```
-1. Spawn a fresh agent (Task tool) with ONLY the instruction:
-   "Read docs/AGENTS.md and follow its instructions.
-    Then answer the following questions: [questions]"
-2. The agent must navigate docs naturally — no hints
-3. Collect all answers
-```
+## Scoring Mode
 
+**Input:** the question set and the reader's reply. Without a reader's reply, report "not measurable" and give no score. An invalid run gets no score.
+
+### Step 3: Check Validity
+
+1. A question is invalid when the reader cites a source that proves its expected answer wrong. List it with its reason. It counts in no total.
+2. A question the reader skipped counts as **Not Found**.
 
 ### Step 4: Evaluate Responses
 
-For each answer, classify:
+For each valid question, classify:
 
 | Result | Meaning |
 |--------|---------|
@@ -103,16 +112,16 @@ For each answer, classify:
 
 **Not Found** and **Wrong** indicate documentation gaps.
 **Partial** may indicate information is scattered or unclear.
-
+An answer whose only source is outside the docs, such as code, is **Not Found**, even when it is right. Its diagnosis names the file that holds the fact.
 
 ### Step 5: Diagnose Gaps
 
-For each failed question, trace the navigation path:
+For each failed question, trace the navigation path from the reader's reply:
 
 ```
 1. What was the expected path? (AGENTS.md → situational ref → target doc)
 2. Where did the LLM deviate?
-3. Why? (missing link, unclear reference, wrong index entry, ambiguous wording)
+3. Why? (missing link, unclear reference, wrong index entry, ambiguous wording, fact not documented)
 4. What fix would close the gap?
 ```
 
@@ -136,13 +145,13 @@ Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals fil
 ## LLM Knowledge Test Report
 
 **Date:** YYYY-MM-DD
-**Questions tested:** N
+**Valid questions:** N (invalid: [number and reasons])
 
 ### Results Summary
-- Correct: N/N
-- Partial: N/N
-- Wrong: N/N
-- Not Found: N/N
+- Correct: C/N
+- Partial: P/N
+- Wrong: W/N
+- Not Found: F/N
 
 ### Failed Questions
 
@@ -159,15 +168,6 @@ Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals fil
 ### Recommendations
 - [Prioritized list of documentation improvements]
 ```
-
-
-## Post-Validation
-
-Ask user:
-
-1. Fix navigation gaps now?
-2. Save report to `docs/validation-llm-report.md`?
-3. Re-run after fixes to verify improvement?
 
 
 ## Key Files

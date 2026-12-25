@@ -248,9 +248,9 @@ washes out to near-invisible. Set `stroke`, `stroke-width` and `stroke-dasharray
 ## Periodic Validation
 
 Invoke the `validation-docs` agent (`.claude/agents/validation-docs.md`) at the project's cycle-end event; `/maintain full` dispatches it (see `tools/jobs.md`).
-Invoke the `validation-llm` agent (`.claude/agents/validation-llm.md`) after major restructuring or new project setup.
+Run the Knowledge Test after major restructuring or new project setup. Your session starts the fresh reader, and the `validation-llm` agent writes and scores the questions (see [Running the Knowledge Test](../.claude/agents/validation-llm.md#running-the-knowledge-test)).
 Applies to both docs/ and wiki/.
 
 ---
 
-**Last Updated:** 2026-11-22
+**Last Updated:** 2026-12-25
