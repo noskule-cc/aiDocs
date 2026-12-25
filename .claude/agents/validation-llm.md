@@ -48,7 +48,7 @@ Returns the question set in your reply. Write no file. You never answer the ques
 
 ### Step 1: Prepare Ground Truth
 
-Build expected answers from the documentation:
+Build expected answers from the documentation. Skip a file that does not exist, and its questions:
 
 ```
 1. Read development.md → extract tech stack, architecture
@@ -112,7 +112,7 @@ For each valid question, classify:
 
 **Not Found** and **Wrong** indicate documentation gaps.
 **Partial** may indicate information is scattered or unclear.
-A Correct answer whose only source is code means the docs lack the fact. List it under Navigation Gaps.
+An answer whose only source is outside the docs, such as code, is **Not Found**, even when it is right. Its diagnosis names the file that holds the fact.
 
 ### Step 5: Diagnose Gaps
 
@@ -163,7 +163,7 @@ Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals fil
 - **Fix:** [suggested documentation change]
 
 ### Navigation Gaps
-- [List of missing links, unclear references, dead ends, facts found only in code]
+- [List of missing links, unclear references, dead ends]
 
 ### Recommendations
 - [Prioritized list of documentation improvements]
