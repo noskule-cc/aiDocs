@@ -7,7 +7,7 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 **[AGENTS.md](AGENTS.md)** - Start here
 
-- Mandatory reading order (with reading-order diagram)
+- Mandatory reading order
 - Situational References
 - Before Opening a PR (documentation contract)
 - Skills and Agents (full listing: [skills-and-agents.md](skills-and-agents.md), template: `skills-and-agents.template.md`)

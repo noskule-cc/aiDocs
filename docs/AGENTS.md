@@ -37,45 +37,6 @@ Read these **when you reach that situation**, not upfront:
 
 **Don't know which doc?** Check [INDEX.md](INDEX.md) for section headers.
 
-How files are loaded — mandatory reads first (sequential), then situational reads on demand:
-
-```mermaid
-flowchart TD
-    START([Session Start]) --> M1
-
-    subgraph startup ["Always Read (startup, in order)"]
-        M1["1. AGENTS.md"] --> M2["2. INDEX.md"]
-        M2 --> M3["3. skills-and-agents.md"]
-        M3 -.->|if exists| M4["4. Wiki index"]
-    end
-
-    M3 --> SIT{{"What situation?"}}
-
-    SIT -->|"Writing code / changing a system"| CODE["architecture-rules.md<br>development.md"]
-    SIT -->|"Triaging a bug"| TRIAGE["feature-map.md"]
-    SIT -->|"Writing tests"| TEST["testing.md"]
-    SIT -->|"Writing docs"| DOCS["DOCUMENTATION_GUIDELINES.md<br>INFORMATION_MINIMALISM.md"]
-    SIT -->|"Setting up"| SETUP["installation.md"]
-    SIT -->|"Validating docs"| VDOC[".claude/agents/validation-docs.md"]
-    SIT -->|"Creating agents"| AREADME["CREATING_AGENTS.md"]
-    SIT -->|"Running a job"| JOBS["tools/jobs.md"]
-
-    %% Stroke only - never fill/color. A hardcoded fill is a light-mode
-    %% assumption: the renderer's dark theme still supplies a light label
-    %% color, and the label washes out. Strokes read in both themes.
-    classDef always stroke:#2e7d32,stroke-width:3px
-    classDef optional stroke:#f9a825,stroke-width:3px,stroke-dasharray:5 3
-    classDef conditional stroke:#1565c0,stroke-width:3px
-    classDef decision stroke:#616161,stroke-width:2px
-
-    class M1,M2,M3 always
-    class M4 optional
-    class CODE,TRIAGE,TEST,DOCS,SETUP,VDOC,AREADME,JOBS conditional
-    class SIT decision
-```
-
-Green outline = always read | Yellow dashed = read if exists | Blue outline = read when situation occurs
-
 
 ## Before Opening a PR
 
