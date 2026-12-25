@@ -11,10 +11,12 @@ Usage: python docs/tools/check-docs.py [--root <repo-root>]
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 MANIFEST = "docs/tools/standard-set.json"
 STAMP = "docs/.aidocs-version"
@@ -39,6 +41,7 @@ def md_files(base: Path):
             yield md
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*$")
 
 errors, warnings = [], []
 
@@ -51,17 +54,25 @@ def warn(msg):
     warnings.append(msg)
 
 
-def exists_cased(path: Path) -> bool:
-    """True if path exists with exactly this casing (NTFS hides case bugs
-    that break on Linux CI)."""
-    if not path.exists():
-        return False
-    cur = path
-    while cur != cur.parent:
-        if cur.name not in [p.name for p in cur.parent.iterdir()]:
-            return False
-        cur = cur.parent
-    return True
+def find_cased(root: Path, parts):
+    """Walk parts down from root, matching each name case-insensitively.
+    Returns (path on disk or None, True if every part matched exactly).
+    Works the same on every file system, so a miscased link is a casing
+    error on Linux too."""
+    cur, exact = root, True
+    for part in parts:
+        try:
+            names = os.listdir(cur)
+        except OSError:
+            return None, exact
+        if part in names:
+            cur = cur / part
+            continue
+        hits = [n for n in names if n.lower() == part.lower()]
+        if not hits:
+            return None, exact
+        cur, exact = cur / hits[0], False
+    return cur, exact
 
 
 def rel(root: Path, p: Path) -> str:
@@ -85,17 +96,73 @@ def load_manifest(root: Path):
     return manifest
 
 
+def per_project_paths(manifest) -> set:
+    """Repo-relative paths /setup creates: instantiated templates plus the
+    files it creates without one."""
+    return set(manifest["templates"].values()) | set(manifest["per_project"])
+
+
 def per_project_names(manifest) -> set:
-    """Per-project names relative to docs/: instantiated templates plus the
-    files /setup creates without one."""
-    names = list(manifest["templates"].values()) + manifest["per_project"]
-    return {n.removeprefix("docs/") for n in names if n.startswith("docs/")}
+    """The per-project paths under docs/, relative to docs/."""
+    return {n.removeprefix("docs/") for n in per_project_paths(manifest)
+            if n.startswith("docs/")}
 
 
-def check_links(root: Path, docs: Path, per_project: set):
-    """Every relative markdown link resolves, with exact casing."""
-    linked = set()
-    for md in md_files(docs):
+def link_sources(root: Path, manifest):
+    """(file, directory it sits in after /setup) for every file whose links
+    are checked: docs/, .claude/, the root files and the wrapper templates."""
+    sources = [(md, md.parent) for md in md_files(root / "docs")]
+    claude = root / ".claude"
+    if claude.is_dir():
+        for p in sorted(claude.rglob("*")):
+            parts = p.relative_to(root).parts
+            if (p.is_file() and p.name.endswith((".md", ".md.template"))
+                    and not SKIP_DIRS & set(parts) and parts[1] != "worktrees"):
+                sources.append((p, p.parent))
+    for name in ("README.md", "MANUAL.md"):
+        if (root / name).is_file():
+            sources.append((root / name, root))
+    for tpl, filled in manifest["templates"].items():
+        if tpl.startswith("docs/"):
+            continue
+        for name in (tpl, filled):  # the template upstream, its copy after /setup
+            if (root / name).is_file():
+                sources.append((root / name, (root / filled).parent))
+    return sources
+
+
+def slug(heading: str) -> str:
+    """GitHub's anchor for a heading: lowercase, link text kept, tags and
+    punctuation dropped (hyphens and underscores stay), spaces to hyphens."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+    text = re.sub(r"<[^>]+>", "", re.sub(r"\s+#+$", "", text)).strip().lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+
+
+def anchors_of(path: Path) -> set:
+    """Anchors a link into path can use: heading slugs (a repeated heading
+    gets -1, -2, ...) and explicit id or name attributes."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    seen, found, in_fence = {}, set(re.findall(r'(?:id|name)="([^"]+)"', text)), False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        match = None if in_fence else HEADING_RE.match(line)
+        if match:
+            base = slug(match.group(1))
+            count = seen.get(base, 0)
+            seen[base] = count + 1
+            found.add(base if count == 0 else f"{base}-{count}")
+    return found
+
+
+def check_links(root: Path, manifest):
+    """Every relative link resolves, with exact casing. Returns the docs
+    pages that something links to."""
+    docs = root / "docs"
+    per_project = per_project_paths(manifest)
+    linked, anchors = set(), {}
+    for md, base in link_sources(root, manifest):
         in_fence = False
         for lineno, line in enumerate(
                 md.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
@@ -104,26 +171,31 @@ def check_links(root: Path, docs: Path, per_project: set):
             if in_fence:
                 continue
             for target in LINK_RE.findall(line):
-                if target.startswith(("http://", "https://", "mailto:", "#")):
+                if target.startswith(("http://", "https://", "mailto:")):
                     continue
-                target = target.split("#")[0]
-                if not target:
-                    continue
-                dest = (md.parent / target).resolve()
+                target, _, anchor = target.partition("#")
                 where = f"{rel(root, md)}:{lineno}"
+                if not target:
+                    dest = md
+                else:
+                    dest = Path(os.path.normpath(base / target))
                 if not dest.is_relative_to(root):
                     continue  # outside the repo (e.g. ../../wiki GitHub URL)
-                try:
-                    dest_rel = rel(docs, dest)
-                except ValueError:
-                    dest_rel = None  # points outside docs/ (e.g. ../SECURITY.md)
-                if dest.exists():
-                    if not exists_cased(dest):
+                found, exact = find_cased(root, dest.relative_to(root).parts)
+                if found:
+                    if not exact:
                         error(f"{where}: link '{target}' differs in casing "
                               f"from the file on disk")
-                    if dest_rel:
-                        linked.add(dest_rel)
-                elif dest_rel in per_project:
+                    if found.is_relative_to(docs):
+                        linked.add(rel(docs, found))
+                    if (anchor and found.is_file()
+                            and found.name.endswith((".md", ".md.template"))):
+                        if found not in anchors:
+                            anchors[found] = anchors_of(found)
+                        if unquote(anchor).lower() not in anchors[found]:
+                            error(f"{where}: anchor '#{anchor}' not found in "
+                                  f"{rel(root, found)}")
+                elif rel(root, dest) in per_project:
                     warn(f"{where}: '{target}' not created yet "
                          f"(standardized per-project file - run /setup)")
                 else:
@@ -166,11 +238,11 @@ def check_registration(root: Path, docs: Path):
     if skills_dir.is_dir():
         for skill in skills_dir.glob("*/SKILL.md"):
             if skill.parent.name not in text:
-                warn(f".claude/skills/{skill.parent.name}: active skill not "
+                error(f".claude/skills/{skill.parent.name}: active skill not "
                      f"listed in {reg_name}")
         for skill in skills_dir.glob("*/SKILL.md.template"):
             if skill.parent.name not in text:
-                warn(f".claude/skills/{skill.parent.name}: template skill "
+                error(f".claude/skills/{skill.parent.name}: template skill "
                      f"not listed in {reg_name}")
 
 
@@ -214,28 +286,55 @@ def check_feature_map(root: Path, docs: Path):
                   f"'{name}' not found in any source file (stale anchor?)")
 
 
-def check_standard_references(root: Path, docs: Path):
+def check_standard_references(root: Path, manifest):
     """Every shipped docs template is referenced from INDEX.md and the setup
     skill, so a new standard file cannot be orphaned inside the standard
-    itself (issue #38). No-ops in consuming projects, where templates are
-    deleted on instantiation."""
-    index = docs / "INDEX.md"
-    setup = root / ".claude" / "skills" / "setup" / "SKILL.md"
-    index_text = index.read_text(encoding="utf-8", errors="replace") \
-        if index.exists() else ""
-    setup_text = setup.read_text(encoding="utf-8", errors="replace") \
-        if setup.exists() else ""
-    for tpl in md_files(docs):
-        if ".template." not in tpl.name:
+    itself (issue #38). Runs only in the standard repo, where a missing
+    INDEX.md or setup skill is an error. Consuming projects delete the
+    templates on instantiation."""
+    if (root / STAMP).exists():
+        return
+    sources = {}
+    for name in ("docs/INDEX.md", ".claude/skills/setup/SKILL.md"):
+        path = root / name
+        if path.is_file():
+            sources[name] = path.read_text(encoding="utf-8", errors="replace")
+        else:
+            error(f"{name}: missing - cannot check that the templates are "
+                  f"referenced")
+    index_text = sources.get("docs/INDEX.md")
+    setup_text = sources.get(".claude/skills/setup/SKILL.md")
+    for tpl, filled_path in manifest["templates"].items():
+        if not tpl.startswith("docs/"):
             continue
-        filled = tpl.name.replace(".template", "")
+        filled = Path(filled_path).name
         stem = filled.rsplit(".", 1)[0]
-        where = rel(root, tpl)
-        if index_text and filled not in index_text:
-            error(f"{where}: filled name '{filled}' not referenced "
+        if index_text is not None and filled not in index_text:
+            error(f"{tpl}: filled name '{filled}' not referenced "
                   f"in docs/INDEX.md")
-        if setup_text and stem not in setup_text:
-            error(f"{where}: '{stem}' not referenced in the setup skill")
+        if setup_text is not None and stem not in setup_text:
+            error(f"{tpl}: '{stem}' not referenced in the setup skill")
+
+
+def check_situational_table(root: Path, docs: Path, manifest):
+    """A backticked .md path in the docs/AGENTS.md situational table names a
+    file that exists or one /setup creates. Only that table is checked."""
+    agents = docs / "AGENTS.md"
+    if not agents.is_file():
+        return
+    names = per_project_names(manifest)
+    in_section = False
+    for lineno, line in enumerate(
+            agents.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if line.startswith("#"):
+            in_section = line.lstrip("# ").strip() == "Situational References"
+        if not (in_section and line.lstrip().startswith("|")):
+            continue
+        for token in re.findall(r"`([^`\s]+\.md)`", line):
+            if (token not in names and not (docs / token).is_file()
+                    and not (root / token).is_file()):
+                error(f"docs/AGENTS.md:{lineno}: '{token}' names no file "
+                      f"and is not a per-project file")
 
 
 def check_template_copies(root: Path, docs: Path):
@@ -302,11 +401,12 @@ def main(argv=None):
         print(f"ERROR {errors[0]}")
         return 1
 
-    linked = check_links(root, docs, per_project_names(manifest))
+    linked = check_links(root, manifest)
     check_orphans(docs, linked)
     check_registration(root, docs)
     check_feature_map(root, docs)
-    check_standard_references(root, docs)
+    check_standard_references(root, manifest)
+    check_situational_table(root, docs, manifest)
     check_template_copies(root, docs)
     check_standard_set(root, manifest)
 
