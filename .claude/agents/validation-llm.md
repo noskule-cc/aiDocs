@@ -1,6 +1,6 @@
 ---
 name: validation-llm
-description: Writes and scores a knowledge test of the docs. The invoking session starts the fresh reader; read "Running the Knowledge Test" in this file before invoking
+description: Writes and scores tests of the docs (knowledge test, triage evals, rebuild check). The invoking session starts the fresh readers; read "Running the Knowledge Test" in this file before invoking
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -139,7 +139,62 @@ Measures **routing effectiveness**: does a fresh agent land on the right entry p
 
 Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals file, or routing docs changed since the last run — `/maintain full` dispatches this; don't run it per task.
 
+## Rebuild Question Mode
+
+Writes the questions for the Rebuild check: what must a port of this feature reproduce? `/maintain full` gives you one feature area and its source paths (see Rebuild check in `.claude/skills/maintain/SKILL.md`).
+
+Read only the code and the tests of the area. Do not open the wiki or `docs/`. A question written with the wiki in view tests what the wiki says, not what the code does.
+
+1. Write 12 questions about behaviour that a user or another component can observe. Ask for the behaviour, never for a name in the code.
+2. Take most questions from the places where a rebuild goes wrong without the text:
+   - arithmetic detail: rounding, boundaries, which side of a limit is included
+   - what the screen says, word for word, in each state
+   - the limits of each input, and what happens outside them
+   - the default for a missing value
+   - degenerate input: empty, zero, equal bounds, out of order
+3. Give each question its answer and the file and line that prove it. A test that pins the answer is the best proof.
+4. Mark an answer `suspect` when the code looks like a defect: it contradicts a test name, a comment or the neighbouring cases. Say why in one sentence. Do not correct the answer.
+
+Return the numbered questions, then the key. Write no file.
+
+## Rebuild Scoring Mode
+
+**Input:** the questions, the key and the reader's reply. Without a reader's reply, report "not measurable" and give no result.
+
+1. Classify each answer against the key:
+
+   | Result | Meaning |
+   |--------|---------|
+   | **Complete** | A rebuild from this answer behaves as the code does |
+   | **Partly** | Right as far as it goes, but a detail the rebuild needs is missing |
+   | **Wrong** | The wiki states something else than the code does |
+   | **Not in the wiki** | The reader found nothing |
+
+2. Every answer that is not Complete is a gap. For each gap, name what the wiki lacks, the page where it belongs, and the file and line from the key.
+3. A gap on a `suspect` answer is not a documentation gap. List it under suspected defects.
+4. List each contradiction between pages that the reader quoted.
+5. Report the counts in one line. Give no percentage and no pass mark. The questions are a new sample in each run, so two runs do not compare.
+
+```markdown
+## Rebuild Check: [area]
+
+**Date:** YYYY-MM-DD
+**Counts:** C complete, P partly, W wrong, N not in the wiki, of 12
+
+### Gaps
+| # | Question | The wiki lacks | Page | Code |
+|---|----------|----------------|------|------|
+
+### Contradictions between pages
+- [page A says …, page B says …]
+
+### Suspected defects (for the owner, not for the wiki)
+- [behaviour, file:line, why it looks wrong]
+```
+
 ## Output Format
+
+The Knowledge Test report:
 
 ```markdown
 ## LLM Knowledge Test Report
@@ -180,4 +235,4 @@ Efficiency rule: run at cycle-end, and only when `feature-map.md`, the evals fil
 | `docs/skills-and-agents.md` | Skills & agents registry |
 
 
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-26

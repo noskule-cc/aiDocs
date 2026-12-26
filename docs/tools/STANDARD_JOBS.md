@@ -13,6 +13,7 @@ Commands carry no project values. `tracker.py`, `check-issues.py` and `issue-gra
 | [Check docs (mechanical)](#check-docs) | `python docs/tools/check-docs.py` | per-change | `docs/tools/check-docs.py` exists | any doc or feature-map change (runs in CI when [`docs-lint.yml` is installed](../../.claude/skills/setup/SKILL.md#step-2--apply)) |
 | [Validate docs (judgment)](#validate-docs) | Invoke `validation-docs` agent | cycle-end | `.claude/agents/validation-docs.md` exists | docs/ or wiki changed since last run |
 | [Triage evals](#triage-evals) | `/maintain full` starts fresh readers, then invokes `validation-llm` (Triage Eval Mode) to score them | cycle-end | `docs/tools/evals.md` and `docs/feature-map.md` exist | feature-map, evals, or routing docs changed since last run |
+| [Rebuild check](#rebuild-check) | `/maintain full` starts a fresh reader per feature area, then invokes `validation-llm` (Rebuild Scoring Mode) to score it | cycle-end | `.claude/agents/validation-llm.md`, `docs/wiki.md` and `docs/testing.md` exist (the project has code and a wiki) | source code or the wiki changed since last run |
 | [Check tracker](#check-tracker) | `python docs/tools/tracker.py check` | cycle-end | `docs/tools/tracker.py` exists and a board is set: `$TRACKER_PROJECT`, or `gh variable get TRACKER_PROJECT` returns one | always (the board changes outside git) |
 | [Check issues](#check-issues) | `python docs/tools/check-issues.py` | cycle-end | `docs/tools/check-issues.py` exists and the repository has issues enabled | always (issue state is not in any diff) |
 | [Issue graph](#issue-graph) | `python docs/tools/issue-graph.py <epic> --write` | cycle-end | the same as Check issues, and `docs/tools/issue-graph.py` exists | for each open epic whose sub-issues or blocked-by links changed since the last run |
@@ -46,6 +47,13 @@ Routing-effectiveness test: fresh agents answer the bug-report-phrased questions
 
 1. `/maintain full` starts the readers and invokes the `validation-llm` agent — see Triage evals in `.claude/skills/maintain/SKILL.md`
 2. Output: both hit counts as measured, each with its number of valid cases, misses diagnosed with navigation traces. A runtime that cannot start a fresh agent reports "not measurable on this runtime" and no number
+
+### Rebuild check
+
+Tests the purpose of the docs: can a reader who has only the wiki rebuild the feature? Questions come from the code, answers from the wiki, and each answer the wiki cannot give is a documentation gap.
+
+1. `/maintain full` picks the feature areas, starts the readers and invokes the `validation-llm` agent — see Rebuild check in `.claude/skills/maintain/SKILL.md`
+2. Output: a gap list per area, each gap with the code location that holds the answer, plus contradictions between pages and suspected code defects. One line of plain counts, never a percentage or a pass mark. A runtime that cannot start a fresh agent reports "not measurable on this runtime"
 
 ### Check tracker
 

@@ -97,7 +97,7 @@ A row whose file the project declined (a `declined:` line in `docs/.aidocs-versi
 |-------|---------|-------|
 | [`issue-writer`](../.claude/agents/issue-writer.md) | GitHub issue creation with correct type, labels, project fields | — |
 | [`validation-docs`](../.claude/agents/validation-docs.md) | Validate docs quality (judgment half; script does structure) | `/validate-docs` |
-| [`validation-llm`](../.claude/agents/validation-llm.md) | Write and score the docs knowledge test; the invoking session starts the reader ([procedure](../.claude/agents/validation-llm.md#running-the-knowledge-test)) | — |
+| [`validation-llm`](../.claude/agents/validation-llm.md) | Write and score the docs knowledge test, the triage evals and the rebuild check; the invoking session starts the readers ([procedure](../.claude/agents/validation-llm.md#running-the-knowledge-test)) | — |
 
 > **Setup:** See [CREATING_AGENTS.md](CREATING_AGENTS.md) for how to create and register skills and agents.
 

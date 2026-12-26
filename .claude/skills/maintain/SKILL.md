@@ -56,6 +56,32 @@ A **reader** is a fresh agent with no conversation context and read-only tools: 
 7. Mark a case **invalid** when the no-map reader reports that it read `docs/feature-map.md`, or when either reader read `docs/tools/evals.md`. A search result that shows lines from a file counts as reading it. A reader that returns no answer also makes its case invalid. An invalid case counts in neither hit count.
 8. Invoke `validation-llm` in Triage Eval Mode. Give it the cases, every reader's answer verbatim and the invalid cases with their reasons. Label each answer with its case number and with "map" or "no-map".
 
+## Rebuild check (full only)
+
+The Rebuild check job in `docs/tools/STANDARD_JOBS.md` tests whether a reader who has only the wiki can rebuild a feature. You pick the areas and run the readers. The `validation-llm` agent writes the questions from the code and scores the answers.
+
+"The wiki" is the home that `docs/wiki.md` names. A **reader** is a fresh agent with no conversation context and read-only tools, as in Triage evals.
+
+1. If this runtime cannot start a fresh agent, report "Rebuild check: not measurable on this runtime". Never answer a question yourself and never estimate. This is a skip, not a failure.
+2. Pick the feature areas. An area is one wiki feature page with the code behind it. Use the first source that gives a result:
+   1. The areas the owner named.
+   2. The pages on the `Wiki:` lines of the Feature issues closed since the stamp date: `gh issue list --state closed --search "closed:>=<stamp date>" --json number,body`.
+   3. The changed source files from step 2 of scope full, matched to rows of `docs/feature-map.md`. The row's Behavior column names the page.
+   4. Without a feature map: the wiki pages that describe the changed source folders.
+3. Check at most three areas in one run, in the order the source gave them. List every other area as "not checked this cycle". Without a stamp every file counts as changed, so check only the areas the owner named. If the owner named none, skip the job and say so.
+4. For each area, invoke `validation-llm` in Rebuild Question Mode. Give it the area's name and its source paths. Do not give it the wiki. It returns 12 numbered questions and an answer key. Keep both in this session. Write no file.
+5. Read the key before the reader runs. The agent marks each answer where the code looks like a defect. Show the marked answers to the owner if one is present. A marked answer is never written into the wiki. It becomes a bug issue when the owner confirms it.
+6. Start one reader per area, in parallel. Give each only this brief, with the wiki location and the questions filled in, without the key:
+
+   > Answer the questions below. Use only the wiki pages under [wiki location]. Open no other file: no source code, no tests, no issue. For each question, give your answer and the page that states it. If the wiki does not state it, write "Not in the wiki" and do not guess. If two pages disagree, quote both. End with a list of every file you opened or searched.
+   >
+   > [questions]
+
+7. Never give a reader an answer, a code location or a hint.
+8. A run is **invalid** when the reader opened or searched a file outside the wiki, or returned no answers. A search result that shows lines from a file counts as reading it. An invalid run gets no result. Report it with its reason.
+9. For each valid run, invoke `validation-llm` in Rebuild Scoring Mode. Give it the questions, the key and the reader's reply verbatim.
+10. Report the gap lists. Fix a gap on the wiki page, or file it. The job succeeds when it ran, whatever the counts.
+
 ## Rules
 
 - Costs stay proportional to churn: never expand scope beyond what the diff or stamp range triggers
