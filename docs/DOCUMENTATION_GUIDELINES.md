@@ -265,6 +265,7 @@ washes out to near-invisible. Set `stroke`, `stroke-width` and `stroke-dasharray
 
 Invoke the `validation-docs` agent (`.claude/agents/validation-docs.md`) at the project's cycle-end event; `/maintain full` dispatches it (see `tools/jobs.md`).
 Run the Knowledge Test after major restructuring or new project setup. Your session starts the fresh reader, and the `validation-llm` agent writes and scores the questions (see [Running the Knowledge Test](../.claude/agents/validation-llm.md#running-the-knowledge-test)).
+The Rebuild check tests the purpose itself, whether a reader with only the wiki can rebuild a feature; `/maintain full` runs it for the feature areas that changed (see [Rebuild check](tools/STANDARD_JOBS.md#rebuild-check)).
 Applies to both docs/ and wiki/.
 
 ---
