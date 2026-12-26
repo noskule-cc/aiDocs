@@ -10,8 +10,8 @@ Follow these rules when writing or updating documentation.
 
 Run the 3-question Information Minimalism test (`docs/INFORMATION_MINIMALISM.md`):
 
-1. Would a skilled developer need this? (No → don't write it)
-2. Is it obvious from structure, code or naming? (Yes → don't write it)
+1. Would a skilled developer or AI agent need this? (No → don't write it)
+2. Would the reader get it wrong without this text? A wiki reader rebuilds without the code; a reader of comments and `/docs` has the code. (No → don't write it)
 3. Does it duplicate existing content? (Yes → reference, don't duplicate)
 
 ## Placement Rules

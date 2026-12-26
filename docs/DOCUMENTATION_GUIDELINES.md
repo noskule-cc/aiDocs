@@ -2,11 +2,11 @@
 
 ## Core Principle
 
-> Document what a seasoned developer or LLM would need to **reconstruct** the project on the same platform, or **translate** it to another platform — skip what they already know.
+> Document what a seasoned developer or AI agent would need to **reconstruct** the project on the same platform, or **translate** it to another platform — skip what they already know.
 
 ## Information Minimalism
 
-Before adding documentation, run the 3-question test — *needed? obvious from code? duplicate?* — defined once in [INFORMATION_MINIMALISM.md](INFORMATION_MINIMALISM.md). Fail any question → don't write it.
+Before adding documentation, run the 3-question test — *needed? wrong without it? duplicate?* — defined once in [INFORMATION_MINIMALISM.md](INFORMATION_MINIMALISM.md). Fail any question → don't write it.
 
 ### What to Document
 
@@ -64,7 +64,7 @@ Within the axes, every file belongs to exactly one **layer**, which decides who 
 | **Generated** | code maps, dependency overviews | project tooling — never hand-edited | regeneration |
 | **Wiki** | wiki pages | the project, by hand | `validation-docs` (wiki scope) |
 
-**Derivable content is generated, non-derivable content is curated.** If tooling can produce it from code (structure overviews, dependency maps), don't hand-write it — it fails Q2 of the minimalism test and rots. Hand-curate only what code cannot reveal (rationale, feature→code mapping, failure modes).
+**Derivable content is generated, non-derivable content is curated.** If tooling can produce it from code (structure overviews, dependency maps), don't hand-write it — the reader has the code, so it fails Q2 of the minimalism test, and it rots. Hand-curate only what code cannot reveal (rationale, feature→code mapping, failure modes).
 
 **Feature map vs wiki:** `feature-map.md` (curated, in `/docs`) is a *routing table* — feature → entry point, gotchas, failure-mode hints — for triage by agents working in-repo. The wiki feature page owns behavior and rationale; the map links to it and never restates it, and the wiki never carries entry points.
 
@@ -253,4 +253,4 @@ Applies to both docs/ and wiki/.
 
 ---
 
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-26

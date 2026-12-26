@@ -7,15 +7,20 @@ A 3-question framework to decide what to document. Inspired by "no part is the b
 
 Before adding any documentation, ask these 3 questions in order:
 
-### 1. Would a skilled developer need this?
+### 1. Would a skilled developer or AI agent need this?
 
 - **NO** → Don't document it
 - **YES** → Continue to question 2
 
-### 2. Is it obvious from structure/code/naming?
+### 2. Would the reader get it wrong without this text?
 
-- **YES** → Don't document it
-- **NO** → Continue to question 3
+The answer depends on what the reader has:
+
+- **Behaviour** (wiki pages): the reader rebuilds or ports the project and does **not** have the code. Ask: would a rebuild without the code get this wrong? A rule that is obvious in the code, such as "thresholds round down", is lost with the code.
+- **The code and its operations** (code comments, `/docs`): the reader has the code. What is obvious from structure, code or naming is not needed.
+
+- **NO** → Don't document it
+- **YES** → Continue to question 3
 
 ### 3. Does it duplicate existing content?
 
@@ -25,18 +30,19 @@ Before adding any documentation, ask these 3 questions in order:
 
 ## Examples
 
-| Documentation Candidate                  | Q1: Need? | Q2: Obvious? | Q3: Duplicate? | Decision           |
+| Documentation Candidate                  | Q1: Need? | Q2: Wrong without it? | Q3: Duplicate? | Decision           |
 |------------------------------------------|-----------|--------------|----------------|--------------------|
 | Quick Reference section linking to files | NO        | -            | -              | ❌ Don't document  |
-| Why JWT over sessions                    | YES       | NO           | NO             | ✅ Document        |
+| Why JWT over sessions                    | YES       | YES          | NO             | ✅ Document        |
 | How to run `pytest`                      | NO        | -            | -              | ❌ Don't document  |
-| Custom timing model rationale            | YES       | NO           | NO             | ✅ Document        |
-| Installation prerequisites               | YES       | NO           | NO             | ✅ Document        |
+| Custom timing model rationale            | YES       | YES          | NO             | ✅ Document        |
+| Installation prerequisites               | YES       | YES          | NO             | ✅ Document        |
 | Git commit command syntax                | NO        | -            | -              | ❌ Don't document  |
-| Architecture decision (Arc42)            | YES       | NO           | NO             | ✅ Document        |
+| Architecture decision (Arc42)            | YES       | YES          | NO             | ✅ Document        |
 | File naming pattern already in README    | YES       | -            | YES            | 🔗 Reference       |
-| Component roles + data-flow diagram      | YES       | NO           | NO             | ✅ Document        |
-| Class table on a wiki feature page       | YES       | YES (code)   | -              | ❌ Roles instead   |
+| Component roles + data-flow diagram      | YES       | YES          | NO             | ✅ Document        |
+| Class table on a wiki feature page       | YES       | NO (a rebuild picks its own names) | - | ❌ Roles instead   |
+| Rounding rule of a formula, on the wiki  | YES       | YES (lost with the code) | NO | ✅ Document        |
 | Per-OS sections on a wiki page           | NO        | -            | -              | ❌ PLATFORM: inline |
 | How a feature used to work               | NO        | -            | YES (changelog)| 🔗 Reference       |
 | Throwaway explanation page (HTML)        | NO        | -            | -              | ❌ Don't commit; capture the lesson on the wiki |
@@ -51,7 +57,7 @@ Before adding any documentation, ask these 3 questions in order:
 - Configuration that affects behavior
 - Design patterns unique to your project
 - Trade-offs and alternatives considered
-- Tribal knowledge a skilled developer would need
+- Tribal knowledge a skilled developer or AI agent would need
 - Diagrams for lifecycles, decision loops and data flows that prose makes hard to hold
 
 **Don't document:**
@@ -66,7 +72,7 @@ Before adding any documentation, ask these 3 questions in order:
 
 ## Underlying Principle
 
-> "Document what a seasoned developer would need to reconstruct the project - skip what they already know."
+> "Document what a seasoned developer or AI agent would need to reconstruct the project - skip what they already know."
 
 This test operationalizes **Information Minimalism**: each piece of documentation must earn its place by adding unique, non-obvious value.
 
@@ -103,4 +109,4 @@ This test operationalizes **Information Minimalism**: each piece of documentatio
 
 
 **License:** Public Domain (CC0) - use freely
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-26
