@@ -61,7 +61,7 @@ Every shipped file classifies into exactly one of:
    | Action | Meaning | Who acts |
    |--------|---------|----------|
    | `same`, `add`, `update`, `delete`, `declined` | nothing to decide: equal, absent, equals the baseline, removed upstream, or declined in the stamp | `apply` |
-   | `conflict` | local differs from the baseline and from new, or was removed upstream but changed locally. Every differing `.claude/` file is one: `.claude/` is strictly additive | you |
+   | `conflict` | local differs from the baseline and from new, or was removed upstream but changed locally. A customized `.claude/` file is always one, never overwritten | you |
    | `unknown-base` | local differs from new and no baseline version is known | you |
    | `drift` | a template changed upstream and the project has its filled copy. The plan carries the upstream old-to-new diff | you |
 

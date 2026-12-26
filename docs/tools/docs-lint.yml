@@ -1,6 +1,6 @@
 # Runs docs/tools/check-docs.py on every pull request and on every push to the
 # repository's default branch. Copy to .github/workflows/; see
-# docs/tools/jobs.md > Check docs.
+# docs/tools/STANDARD_JOBS.md > Check docs.
 #
 # There is no path filter on purpose. The feature-map rule fails when an entry
 # point no longer resolves in the source tree, and a rename can do that without

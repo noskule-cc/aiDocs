@@ -108,4 +108,4 @@ Ask user:
 | `docs/skills-and-agents.md` | Skills & agents registry |
 | `docs/wiki.md` | Wiki location reference |
 
-**Last Updated:** 2026-08-20
+**Last Updated:** 2026-12-25

@@ -59,7 +59,7 @@ Within the axes, every file belongs to exactly one **layer**, which decides who 
 
 | Layer | Files | Maintained by | Verified by |
 |-------|-------|---------------|-------------|
-| **Fixed standard** | UPPERCASE files | upstream aiDocs, via `/update-aidocs` | `check-docs.py` |
+| **Fixed standard** | UPPERCASE docs, and the shipped skills, agents and tool scripts | upstream aiDocs, via `/update-aidocs` | `check-docs.py` |
 | **Curated** | filled templates and lowercase project files | the project, by hand | `check-docs.py` + `validation-docs` |
 | **Generated** | code maps, dependency overviews | project tooling — never hand-edited | regeneration |
 | **Wiki** | wiki pages | the project, by hand | `validation-docs` (wiki scope) |
@@ -135,7 +135,7 @@ Documents platform-specific setup, development, and testing.
 - **`*.template.md`** — Templates to copy and fill per project (e.g. `development.template.md`); the filled copy drops the `.template` suffix
 - **Skills and agents** live in `.claude/` with lowercase hyphenated names, registered in `skills-and-agents.md`
 
-The casing doubles as the update contract: `/update-aidocs` may overwrite UPPERCASE and `*.template.md` files (upstream-owned) but never lowercase project files.
+The casing doubles as the update contract: `/update-aidocs` may overwrite UPPERCASE and `*.template.md` files (upstream-owned) but never lowercase project files. Outside `docs/` casing says nothing: the `fixed` list in `tools/standard-set.json` names the upstream-owned skills, agents and scripts.
 
 **Before writing:** Check `INDEX.md` to avoid duplication
 **After writing:** Update the index
