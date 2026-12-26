@@ -4,7 +4,7 @@ A **documentation framework** for AI-assisted development.
 
 For developers using AI coding assistants. Works with any language, platform, or AI tool.
 
-- **Information minimalism** — Only document what a seasoned developer or LLM couldn't figure out from the code alone
+- **Information minimalism** — Document what a seasoned developer or AI agent needs to rebuild the project, and nothing they already know
 - **Just-in-time information** — Read indexes upfront, load details only when needed
 - **3 documentation levels**
   - **Code** — Intent, rationale, edge cases (docstrings, inline "why" comments)
@@ -69,7 +69,7 @@ Read indexes upfront, read content only when you reach that situation. Documenta
 | **/docs** | Developer operations, platform guides                 | Build, test, run, release         |
 | **Wiki**  | How software functions, architecture, domain concepts | Features, behavior, system design |
 
-- **Information Minimalism** — Before documenting, pass the 3-question test: Would a skilled developer need this? Is it obvious from the code? Does it duplicate existing content? If it fails any question, don't write it. See [INFORMATION_MINIMALISM.md](docs/INFORMATION_MINIMALISM.md).
+- **Information Minimalism** — Before documenting, pass the 3-question test: Would a skilled developer or AI agent need this? Would the reader get it wrong without this text? Does it duplicate existing content? If it fails any question, don't write it. See [INFORMATION_MINIMALISM.md](docs/INFORMATION_MINIMALISM.md).
 - **Behavior vs. Platform** — Documentation separates what the software does (cross-platform requirement) from how it's built on a specific platform. Platform-specific quirks are marked with `// PLATFORM:` — everything else is implicitly a requirement for any implementation. See [DOCUMENTATION_GUIDELINES.md](docs/DOCUMENTATION_GUIDELINES.md).
 
 ### Jobs Registry
