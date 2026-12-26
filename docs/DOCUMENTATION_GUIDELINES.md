@@ -174,6 +174,11 @@ Sections in this order; drop a section when it would be empty:
 
 A page states **current** behaviour. How the feature used to work belongs in the changelog and the issues; keep one sentence on why a decision changed, with a link.
 
+**Rejected alternatives: one line each.** A rebuild that does not know what was rejected tries it again. Under `## Why It Matters`, write one line per rejected alternative: the alternative, the deciding reason with its number if it has one, and the link to the issue or PR. The full reasoning stays there (see [a link takes the place of a question](INFORMATION_MINIMALISM.md#underlying-principle)).
+
+- List only an alternative that a rebuilder could try again: it was built and removed, or it was proposed and turned down. At most three per page.
+- Without an issue or PR to link, the line has no link, and the reason must be complete in the line.
+
 ```markdown
 # Device Connection
 
@@ -186,6 +191,7 @@ Disconnected → Connecting → Connected → Disconnected
 ## Why It Matters
 - Auto-reconnect saves time for daily workouts
 - Respecting a manual disconnect prevents battery drain
+- Rejected: reconnect after a manual disconnect. The strap stayed awake and lost about 30% charge overnight (#12).
 
 ## How It Works
 The reconnect rules, with a state diagram once the lifecycle has more than
