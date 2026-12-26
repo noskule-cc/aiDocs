@@ -73,7 +73,7 @@ The Rebuild check job in `docs/tools/STANDARD_JOBS.md` tests whether a reader wh
 5. Read the key before the reader runs. The agent marks each answer where the code looks like a defect. Show the marked answers to the owner if one is present. A marked answer is never written into the wiki. It becomes a bug issue when the owner confirms it.
 6. Start one reader per area, in parallel. Give each only this brief, with the wiki location and the questions filled in, without the key:
 
-   > Answer the questions below. Use only the wiki pages under [wiki location]. Open no other file: no source code, no tests, no issue. For each question, give your answer and the page that states it. If the wiki does not state it, write "Not in the wiki" and do not guess. If two pages disagree, quote both. End with a list of every file you opened or searched.
+   > Answer the questions below. Use only the wiki pages under [wiki location]. Open no other file: no source code, no tests, no issue. For each question, give your answer and the page that states it. If the wiki does not state it, write "Not in the wiki" and do not guess. A question can have several parts: answer each part on its own. If two pages disagree, quote both. End with a list of every file you opened or searched.
    >
    > [questions]
 

@@ -145,10 +145,10 @@ Writes the questions for the Rebuild check: what must a port of this feature rep
 
 Read only the code and the tests of the area. Do not open the wiki or `docs/`. A question written with the wiki in view tests what the wiki says, not what the code does.
 
-1. Write 12 questions about behaviour that a user or another component can observe. Ask for the behaviour, never for a name in the code.
+1. Write 12 questions about behaviour that a user or another component can observe. Ask for the behaviour, never for a name in the code. A question may ask for several cases of one behaviour, with concrete input values.
 2. Take most questions from the places where a rebuild goes wrong without the text:
    - arithmetic detail: rounding, boundaries, which side of a limit is included
-   - what the screen says, word for word, in each state
+   - what the screen says, word for word, in each state. For a text that the code composes, cite the code that composes it
    - the limits of each input, and what happens outside them
    - the default for a missing value
    - degenerate input: empty, zero, equal bounds, out of order
