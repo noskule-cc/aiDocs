@@ -169,7 +169,7 @@ Sections in this order; drop a section when it would be empty:
 | `## On Screen`, `## After the Session` | What the user sees live and afterwards (feature pages) |
 | `## Caveats` | Known limits, linking to the evidence instead of restating it |
 | `## Open Questions` | One line per open issue that can still change the design, linked |
-| `## Implementation` | The components as **roles**, not classes: a flow diagram of roles and data, and a table *role → what only it knows*. Tuning constants by meaning ("stage bounds 160–240 s"), not by identifier. Link the test lane |
+| `## Implementation` | The components as **roles**, not classes: a flow diagram of roles and data, and a table *role → what only it knows*. Tuning constants by meaning ("stage bounds 160–240 s"), not by identifier. Link the test lane and the page's [acceptance scenarios](#acceptance-scenarios) |
 | `## Related Documentation` | Links |
 
 A page states **current** behaviour. How the feature used to work belongs in the changelog and the issues; keep one sentence on why a decision changed, with a link.
@@ -199,6 +199,16 @@ three states.
 ```
 
 Whoever reads the page can implement the feature on any platform; nothing on it has to be translated first.
+
+#### Acceptance Scenarios
+
+A rebuild is equivalent when it passes the same acceptance scenarios. A scenario states one behaviour in terms of what the user does and sees, so it holds on every platform. A unit test cannot do this: it is tied to one platform's code.
+
+- **Platform-neutral.** No class names, no OS API names. The suggested format is Given / When / Then.
+- **One source.** A scenario is written once, in the repository. The tests of each platform implement it. A wiki page links its scenarios and never copies them.
+- **Location per project.** Whoever writes the first scenario adds the location and the format to `testing.md`, as a link. `check-docs.py` then fails if the location is gone.
+
+A project without code has no scenarios.
 
 ## Diagrams
 
