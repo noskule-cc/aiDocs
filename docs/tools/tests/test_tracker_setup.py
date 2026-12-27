@@ -303,7 +303,7 @@ class Template(unittest.TestCase):
 
     def rows(self, heading):
         section = re.search(rf"(?ms)^### {heading}\n(.*?)(?=^###? )", self.text)[1]
-        table = [line for line in section.strip().split("\n\n")[0].splitlines() if line.startswith("|")]
+        table = re.search(r"(?m)(?:^\|.*\n)+", section)[0].splitlines()  # the first table
         return [[cell.strip() for cell in line.strip("|").split("|")] for line in table[2:]]
 
     def test_the_views_table_is_the_scripts(self):

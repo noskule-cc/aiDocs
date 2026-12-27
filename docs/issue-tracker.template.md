@@ -48,7 +48,7 @@ Whether a repository has issue types depends on the owner and the repository: an
 
 `type:epic` · `type:feature` · `type:story` · `type:task` · `type:bug` · `type:spike` · `type:refactor` · `type:documentation` · `type:idea`
 
-Create them once (`gh label create type:epic --repo <owner>/<name>`, per repository). Everything in this standard that says "type" reads either; an issue may carry the native type, the label, or both, and if it carries both they must agree. `check-issues.py` and `tracker.py` read both. A board view filters on `label:type:epic` instead of `type:Epic`. A project spanning several repositories needs the labels in each.
+`tracker-setup.py` creates the missing ones ([Setup script](#setup-script)); run it once per repository. Everything in this standard that says "type" reads either; an issue may carry the native type, the label, or both, and if it carries both they must agree. `check-issues.py` and `tracker.py` read both. A board view filters on `label:type:epic` instead of `type:Epic`. A project spanning several repositories needs the labels in each: pass `--repo <owner>/<name>` for each.
 
 ## Labels
 
@@ -75,7 +75,7 @@ Built for one developer working with AI agents: no time-boxed sprints, no estima
 | Priority  | Single select | High, Medium, Low |
 | Human action | Single select | What a human has to do, by the time it costs: **Decide** (answer questions, minutes, anywhere), `[Device check]` (a quick manual test), `[Real-world event]` (a test that needs an outing, e.g. a workout — collect several, then organise one); name the test options for the project |
 
-Enable the project workflows **Item closed** (→ Done), **Pull request merged** (→ Done), **Pull request linked to issue** (→ Review), **Item added to project** (→ Backlog), **Auto-close issue** (Done → close) and **Auto-add sub-issues to project**. Rename a Status option in the board's field settings, never through the API: the API replaces every option with a new ID, which clears every item's Status and switches off each workflow that pointed at an old one.
+Enable the project workflows **Item closed** (→ Done), **Pull request merged** (→ Done), **Pull request linked to issue** (→ Review), **Item added to project** (→ Backlog), **Auto-close issue** (Done → close) and **Auto-add sub-issues to project**. Change Status options in the board's field settings or with `tracker-setup.py`. An API update (`updateProjectV2Field`) keeps an option's ID only when you send that option with its `id`. An option sent without one gets a new ID. An option left out is deleted.
 
 ### Status columns
 
@@ -132,6 +132,8 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 
 ### Views
 
+`tracker-setup.py` creates these views with their layout and filter. Set grouping and sorting by hand: the API cannot.
+
 | View    | Layout | Filter | Purpose |
 |---------|--------|--------|---------|
 | Backlog | Table  | `-status:Done` | Everything open |
@@ -154,8 +156,37 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 | `set <N> <column> [--action <kind>]` | Moves an issue and sets or clears Human action to match; adds it to the board if missing |
 | `start <N>` / `review <N>` | Moves an issue to In Progress / Review unless it is already further along |
 
-`docs/tools/tracker-in-progress.yml` runs `start` on every new branch and `review` when its PR opens: copy it to `.github/workflows/`, set the repository variable `TRACKER_PROJECT` to `<owner>/<number>`, and store a token that can write the board as the secret `PROJECT_TOKEN`. The built-in `GITHUB_TOKEN` reaches only the repository, and an organization's board is not part of it. A fine-grained token: resource owner = the board's owner, the repository only, Issues read, organization permission Projects read and write.
+`docs/tools/tracker-in-progress.yml` runs `start` on every new branch and `review` when its PR opens. It needs its copy in `.github/workflows/`, the repository variable `TRACKER_PROJECT` (`<owner>/<number>`) and the secret `PROJECT_TOKEN`, a token that can write the board. `tracker-setup.py` makes the copy and sets the variable. Store the secret by hand. The built-in `GITHUB_TOKEN` reaches only the repository, and an organization's board is not part of it. A fine-grained token: resource owner = the board's owner, the repository only, Issues read, organization permission Projects read and write.
 
+## Setup script
+
+`python docs/tools/tracker-setup.py` creates, completes or repairs the tracker setup. Rerun it at any time. It supports GitHub only.
+
+The plan run compares GitHub with this document and changes nothing. `--apply` adds what is missing and prints the result.
+
+It sets up a board when `--project`, `$TRACKER_PROJECT` or the repository variable `TRACKER_PROJECT` names one, or with `--create-board`. Without a board it creates only the `type:` and feature labels. Feature labels come from the [Labels](#labels) table. A board needs the `gh` scope `project` (`gh auth refresh -s project`).
+
+| Flag | Effect |
+|------|--------|
+| `--apply` | Adds what is missing |
+| `--repo <owner>/<name>` | The repository; default as for `tracker.py`. The workflow file and the Labels table are always this clone's |
+| `--project <owner>/<number>` | The board |
+| `--create-board "<title>"` | Creates a board under the repository's owner and links it, when none is named |
+| `--test-kind <name>` | A Human action option for a kind of manual test; repeatable |
+| `--reset-views` | With `--apply`, rewrites a view whose filter or layout differs |
+
+| State | Means |
+|-------|-------|
+| `ok` | As this document says |
+| `missing` | `--apply` adds it |
+| `differs` | Present but not as this document says; change it by hand. `--reset-views` rewrites a view |
+| `manual` | No API can set it, or the script cannot know the value; do it by hand |
+
+`--apply` never deletes or renames what you made, with two exceptions that keep the ID. The Status option "Todo" becomes "Backlog". An unfiltered "View 1" becomes the Backlog view when there is none. Extra Status options and views stay.
+
+No API shows a workflow's target column. Confirm by hand that **Pull request linked to issue** sets Review and **Item added to project** sets Backlog.
+
+Exit 0: every item is `ok`. Exit 1: something is left, `manual` items included. Exit 2: GitHub could not be read, or the repository is not on GitHub.
 
 ## Issue script
 
@@ -170,7 +201,3 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 Issue state is not in any diff, so it is not a `/maintain change` job: the `issue-writer` agent runs it after creating issues, and `/maintain full` runs it at cycle end.
 
 `python docs/tools/issue-graph.py <epic> [--repo <owner>/<name>] [--write]` renders the epic's sub-issues and their blocked-by links as a Mermaid flowchart (feature groups its tasks; arrow: blocker to blocked). `--write` puts it into the epic's body between two marker lines, the HTML comments work-graph:start and work-graph:end, replacing the previous graph; never draw it by hand. `--write` changes nothing outside the markers. It does not parse Markdown, so it refuses whenever a full marker comment occurs anywhere else in the body, code included. In a body without a real section, a whole section quoted at column 0 is taken for the real one. To write about the markers in an issue, name them without the comment brackets, as `work-graph:start`. Rerun it after the links change. It exits 2, like `check-issues.py`, when it could not finish (GitHub unreadable, epic not found, `--write` refused).
-
-## IDs
-
-`[Fill in at setup: project ID, field IDs and option IDs for Status, Priority and Human action — discover with gh api graphql]`
