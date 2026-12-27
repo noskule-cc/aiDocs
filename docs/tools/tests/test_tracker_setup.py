@@ -198,7 +198,7 @@ class Board(Case):
         github.board["fields"]["nodes"][0] = field("Status", "Todo", "Blocked", "In Progress", "Done")
         _, out = self.run_setup(github, "--apply")
         options = self.options(github, "Status")
-        self.assertEqual([name for _, name in options], setup.tracker.STATUSES + ["Blocked"])
+        self.assertEqual([name for _, name in options], ["Backlog", "Blocked", *setup.tracker.STATUSES[1:]])
         ids = dict((name, id) for id, name in options)
         self.assertEqual((ids["Backlog"], ids["In Progress"], ids["Done"], ids["Blocked"]),
                          ("o-Todo", "o-In Progress", "o-Done", "o-Blocked"))
@@ -216,7 +216,7 @@ class Board(Case):
         self.assertEqual(states["view Bugs"], "differs")
         self.assertEqual(github.writes.count("updateProjectV2Field"), 1)
         self.assertEqual(self.options(github, "Priority"),
-                         [("o-High", "High"), (mock.ANY, "Medium"), (mock.ANY, "Low"), ("o-Urgent", "Urgent")])
+                         [("o-High", "High"), ("o-Urgent", "Urgent"), (mock.ANY, "Medium"), (mock.ANY, "Low")])
         self.assertEqual(self.options(github, "Human action"),
                          [("o-Decide", "Decide"), ("o-Field test", "Field test")])
         filters = {v["name"]: v["filter"] for v in github.board["views"]["nodes"]}
@@ -269,6 +269,36 @@ class Board(Case):
         self.assertIn("view", github.writes)
 
 
+class ReviewFindings(Case):
+    def test_an_unfiltered_view_of_the_users_is_not_refiltered(self):
+        github = FakeGitHub(board=fresh_board(views=[view("v9", "Ready", "TABLE_LAYOUT", "")]), variable="acme/1")
+        _, out = self.run_setup(github, "--test-kind", "Device check", "--apply")
+        self.assertEqual(self.states(out)["view Ready"], "differs")
+        self.assertEqual(github.board["views"]["nodes"][0]["filter"], "")
+
+    def test_an_added_option_leaves_the_users_order(self):
+        board = fresh_board(fields=[field("Status", *setup.tracker.STATUSES), field("Priority", "Urgent", "High", "Medium")])
+        github = FakeGitHub(board=board, variable="acme/1")
+        self.run_setup(github, "--apply")
+        self.assertEqual([name for _, name in self.options(github, "Priority")], ["Urgent", "High", "Medium", "Low"])
+
+    def test_a_field_in_another_case_differs(self):
+        board = fresh_board(fields=[field("Status", *setup.tracker.STATUSES), field("priority", "High", "Medium", "Low")])
+        _, out = self.run_setup(FakeGitHub(board=board, variable="acme/1"))
+        self.assertEqual(self.states(out)["Priority field"], "differs")
+
+    def test_create_board_does_not_change_another_named_board(self):
+        github = FakeGitHub(board=fresh_board("Old"), variable="acme/1")
+        _, out = self.run_setup(github, "--create-board", "New", "--apply")
+        self.assertEqual((self.states(out)["board"], set(github.writes)), ("differs", {"label"}))
+
+    def test_a_repository_that_is_not_owner_name_exits_2(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code, _ = self.run_setup(FakeGitHub(), "--repo", "app")
+        self.assertEqual(code, 2)
+
+
 class PlainIssues(Case):
     def test_only_labels_are_created_and_no_board_is_touched(self):
         github = FakeGitHub(types=["Task", "Bug", "Feature"])
@@ -300,8 +330,13 @@ class NotGitHub(Case):
         self.assertIn("GitHub only", err.getvalue())
 
 
+TEMPLATE = TOOLS.parent / "issue-tracker.template.md"
+
+
+@unittest.skipUnless(TEMPLATE.is_file(), "setup renamed the template; upstream tests it")
 class Template(unittest.TestCase):
-    text = (TOOLS.parent / "issue-tracker.template.md").read_text(encoding="utf-8")
+    def setUp(self):
+        self.text = TEMPLATE.read_text(encoding="utf-8")
 
     def rows(self, heading):
         section = re.search(rf"(?ms)^### {heading}\n(.*?)(?=^###? )", self.text)[1]

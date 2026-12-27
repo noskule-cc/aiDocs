@@ -143,10 +143,17 @@ query($owner: String!, $name: String!, $cursor: String) {
     id
     owner { id login }
     issueTypes(first: 50) { nodes { name } }
+    labels(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { name } }
+  }
+}
+"""
+
+LINKED_BOARDS_QUERY = """
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
     projectsV2(first: 100) {
       nodes { number title closed owner { ... on Organization { login } ... on User { login } } }
     }
-    labels(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { name } }
   }
 }
 """
@@ -186,8 +193,14 @@ def read_repository(repo):
         "owner": data["owner"],
         "labels": {label.casefold() for label in labels},
         "types": {t["name"].lower() for t in (data["issueTypes"] or {}).get("nodes", [])},
-        "boards": [board for board in data["projectsV2"]["nodes"] if not board["closed"]],
     }
+
+
+def linked_board(repo, title):
+    owner, name = repo.split("/")
+    boards = tracker.gh_graphql(LINKED_BOARDS_QUERY, owner=owner, name=name)["repository"]["projectsV2"]["nodes"]
+    return next((f"{b['owner']['login']}/{b['number']}" for b in boards
+                 if b and not b["closed"] and b["title"] == title), None)
 
 
 def read_board(project):
@@ -248,25 +261,27 @@ def new_option(name):
 
 def merged_options(existing, wanted):
     """An existing option is sent with its id, so the API keeps it and the items that hold it."""
-    left, options, added = list(existing), [], []
-    for name in wanted:
-        match = (next((o for o in left if o["name"] == name), None)
-                 or next((o for o in left if o["name"].casefold() == name.casefold()), None))
-        if match:
-            left.remove(match)
-            options.append(match)
-        else:
-            added.append(name)
-            options.append(new_option(name))
-    return options + left, added
+    by_name = {o["name"].casefold(): o for o in existing}
+    options = [by_name.get(name.casefold()) or new_option(name) for name in wanted]
+    added = [name for name in wanted if name.casefold() not in by_name]
+    standard, before = {name.casefold() for name in wanted}, None
+    for option in existing:
+        if option["name"].casefold() not in standard:
+            # An option the standard does not name stays behind the one it followed.
+            options.insert(options.index(before) + 1 if before else 0, option)
+        before = option
+    return options, added
 
 
 def field_checks(board, test_kinds):
-    fields = {f["name"].casefold(): f for f in board["fields"]["nodes"] if f}
+    fields = {f["name"]: f for f in board["fields"]["nodes"] if f}
+    miscased_fields = {name.casefold(): name for name in fields}
 
     def single_select(name, wanted, ordered=False, rename=None):
         item = "Status options" if name == "Status" else f"{name} field"
-        field = fields.get(name.casefold())
+        field = fields.get(name)
+        if field is None and name.casefold() in miscased_fields:
+            return Finding(item, "differs", f"rename the field '{miscased_fields[name.casefold()]}' to '{name}' by hand")
         if field is None:
             return Finding(item, "missing", "create it with " + ", ".join(wanted), lambda: mutate(
                 "createProjectV2Field", {"projectId": board["id"], "name": name, "dataType": "SINGLE_SELECT",
@@ -300,7 +315,7 @@ def field_checks(board, test_kinds):
                 single_select("Priority", PRIORITIES, ordered=True)]
 
     wanted = list(dict.fromkeys([tracker.DECIDE, *test_kinds]))
-    human = fields.get(tracker.HUMAN_FIELD.casefold())
+    human = fields.get(tracker.HUMAN_FIELD)
     others = [o for o in (human or {}).get("options", []) if o["name"].casefold() != tracker.DECIDE.casefold()]
     finding = single_select(tracker.HUMAN_FIELD, wanted)
     if not test_kinds and not others and (human is None or finding.state == "ok"):
@@ -356,9 +371,6 @@ def view_checks(project, board, types, reset):
             current = " ".join((found["filter"] or "").split())
             if found["layout"] == view.layout and current == wanted:
                 findings.append(Finding(item, "ok"))
-            elif found["layout"] == view.layout and not current:
-                findings.append(Finding(item, "missing", f"set the filter {wanted}",
-                                        update(found["id"], filter=wanted)))
             else:
                 findings.append(Finding(
                     item, "differs", f"has {found['layout']} '{current}', wants {view.layout} '{wanted}'"
@@ -366,9 +378,9 @@ def view_checks(project, board, types, reset):
                     update(found["id"], layout=view.layout, filter=wanted) if reset else None))
 
         for kind, how, attribute in (("grouping", "group by", view.group), ("sorting", "sort by", view.sort)):
-            if not attribute:
+            if not attribute or found is None:
                 continue
-            nodes = (found or {}).get("groupByFields" if kind == "grouping" else "sortByFields", {}).get("nodes", [])
+            nodes = found.get("groupByFields" if kind == "grouping" else "sortByFields", {}).get("nodes", [])
             names = [(node if kind == "grouping" else node["field"])["name"] for node in nodes]
             done = names[:1] == [attribute]
             findings.append(Finding(f"view {view.name} {kind}", "ok" if done else "manual",
@@ -443,9 +455,9 @@ def evaluate(args, name):
     findings = label_checks(repo)
     project = (args.project or os.environ.get(VARIABLE)
                or rest_value(f"repos/{name}/actions/variables/{VARIABLE}", ".value"))
+    named = bool(project)
     if not project and args.create_board:
-        project = next((f"{b['owner']['login']}/{b['number']}" for b in repo["boards"]
-                        if b["title"] == args.create_board), None)
+        project = linked_board(name, args.create_board)
     if not project:
         if not args.create_board:
             return findings, None, False
@@ -460,6 +472,9 @@ def evaluate(args, name):
     if board is None:
         return findings + [Finding("board", "manual", f"{project} does not exist; name another board "
                                    f"or unset {VARIABLE} and pass --create-board")], None, True
+    if named and args.create_board and board["title"] != args.create_board:
+        return findings + [Finding("board", "differs", f"{VARIABLE} names {project} '{board['title']}', not "
+                                   f"'{args.create_board}'; drop --create-board or unset {VARIABLE}")], None, True
     return findings + board_checks(repo, project, board, args.test_kind, args.reset_views), board, True
 
 
@@ -476,8 +491,8 @@ def apply_fixes(args, name):
             try:
                 finding.fix()
                 print(f"applied  {finding.item}")
-            except (WriteError, OSError) as error:
-                print(f"FAILED   {finding.item}: {error}")
+            except (WriteError, OSError, SystemExit) as error:
+                print(f"FAILED   {finding.item}: {error.code if isinstance(error, SystemExit) else error}")
 
 
 def report(findings, board, board_mode, applying):
@@ -515,6 +530,8 @@ def main(argv=None):
     tracker.utf8_output()
     try:
         name = tracker.resolve_repo(args.repo)
+        if not re.fullmatch(r"[^/\s]+/[^/\s]+", name):
+            raise ReadError(f"the repository {name!r} is not <owner>/<name>")
         if args.apply:
             apply_fixes(args, name)
             print()

@@ -171,7 +171,7 @@ It sets up a board when `--project`, `$TRACKER_PROJECT` or the repository variab
 | `--apply` | Adds what is missing |
 | `--repo <owner>/<name>` | The repository; default as for `tracker.py`. The workflow file and the Labels table are always this clone's |
 | `--project <owner>/<number>` | The board |
-| `--create-board "<title>"` | Creates a board under the repository's owner and links it, when none is named |
+| `--create-board "<title>"` | Creates a board under the repository's owner and links it, when none is named. When `TRACKER_PROJECT` names a board with another title, the board is `differs` and nothing on it changes |
 | `--test-kind <name>` | A Human action option for a kind of manual test; repeatable |
 | `--reset-views` | With `--apply`, rewrites a view whose filter or layout differs |
 
@@ -182,7 +182,7 @@ It sets up a board when `--project`, `$TRACKER_PROJECT` or the repository variab
 | `differs` | Present but not as this document says; change it by hand. `--reset-views` rewrites a view |
 | `manual` | No API can set it, or the script cannot know the value; do it by hand |
 
-`--apply` never deletes or renames what you made, with two exceptions that keep the ID. The Status option "Todo" becomes "Backlog". An unfiltered "View 1" becomes the Backlog view when there is none. Extra Status options and views stay.
+`--apply` never deletes or renames what you made, with two exceptions that keep the ID. The Status option "Todo" becomes "Backlog". An unfiltered "View 1" becomes the Backlog view when there is none. Extra Status options and views stay, each option behind the one it followed.
 
 No API shows a workflow's target column. Confirm by hand that **Pull request linked to issue** sets Review and **Item added to project** sets Backlog.
 
