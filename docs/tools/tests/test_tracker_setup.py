@@ -18,8 +18,6 @@ STATUS_OPTIONS = "Status options"
 
 
 class FakeGitHub:
-    """One repository and its board behind `gh`; mutations change what the next read returns."""
-
     def __init__(self, types=(), labels=(), board=None, variable=None, secrets=("PROJECT_TOKEN",)):
         self.types, self.labels, self.secrets = list(types), list(labels), list(secrets)
         self.board, self.variable = board, variable
@@ -53,6 +51,10 @@ class FakeGitHub:
             return answer()
         if cmd[:2] == ["gh", "api"]:
             path = next(part for part in cmd[2:] if not part.startswith("-"))
+            if path.endswith("/views"):
+                self.writes.append("view")
+                self.board["views"]["nodes"].append(self.rest_view(**json.loads(input)))
+                return answer()
             if path.startswith("users/"):
                 return answer("Organization")
             if path.endswith("variables/TRACKER_PROJECT") and self.variable:
@@ -85,7 +87,8 @@ class FakeGitHub:
 
     def createProjectV2Field(self, projectId, name, dataType, singleSelectOptions):
         self.board["fields"]["nodes"].append(
-            {"id": self.new_id(), "name": name, "dataType": dataType, "options": self.options(singleSelectOptions)})
+            {"id": self.new_id(), "databaseId": self.new_id(), "name": name, "dataType": dataType,
+             "options": self.options(singleSelectOptions)})
         return {}
 
     def updateProjectV2Field(self, fieldId, singleSelectOptions):
@@ -93,10 +96,12 @@ class FakeGitHub:
         field["options"] = self.options(singleSelectOptions)
         return {}
 
-    def createProjectV2View(self, projectId, name, layout):
-        made = view(self.new_id(), name, layout, "")
-        self.board["views"]["nodes"].append(made)
-        return {"projectV2View": {"id": made["id"]}}
+    def rest_view(self, name, layout, filter, group_by=(), sort_by=()):
+        names = {f["databaseId"]: f["name"] for f in self.board["fields"]["nodes"]}
+        made = view(self.new_id(), name, layout.upper() + "_LAYOUT", filter)
+        made["groupByFields"]["nodes"] = [{"name": names[i]} for i in group_by]
+        made["sortByFields"]["nodes"] = [{"field": {"name": names[i]}} for i, _ in sort_by]
+        return made
 
     def updateProjectV2View(self, viewId, **changes):
         next(v for v in self.board["views"]["nodes"] if v["id"] == viewId).update(changes)
@@ -109,7 +114,7 @@ def view(id, name, layout, filter):
 
 
 def field(name, *options):
-    return {"id": f"f-{name}", "name": name, "dataType": "SINGLE_SELECT",
+    return {"id": f"f-{name}", "databaseId": f"d-{name}", "name": name, "dataType": "SINGLE_SELECT",
             "options": [{"id": f"o-{o}", "name": o, "color": "GRAY", "description": ""} for o in options]}
 
 
@@ -118,7 +123,8 @@ def fresh_board(title="Board", fields=None, views=None, repositories=(REPO,)):
     return {
         "id": "P", "title": title, "url": "https://github.com/orgs/acme/projects/1",
         "repositories": {"nodes": [{"nameWithOwner": r} for r in repositories]},
-        "fields": {"nodes": fields if fields is not None else [field("Status", "Todo", "In Progress", "Done")]},
+        "fields": {"nodes": (fields if fields is not None else [field("Status", "Todo", "In Progress", "Done")])
+                   + [{"id": "f-parent", "databaseId": "d-parent", "name": "Parent issue", "dataType": "PARENT_ISSUE"}]},
         "views": {"nodes": views if views is not None else [view("v1", "View 1", "TABLE_LAYOUT", "")]},
         "workflows": {"nodes": [{"name": name, "enabled": True} for name in setup.WORKFLOWS]},
     }
@@ -164,9 +170,7 @@ class Board(Case):
         github = FakeGitHub(types=ALL_TYPES)
         code, out = self.run_setup(github, "--create-board", "App", "--test-kind", "Device check", "--apply")
         left = {item: state for item, state in self.states(out).items() if state != "ok"}
-        self.assertEqual(left, {"view Refine grouping": "manual", "view Bugs sorting": "manual",
-                                "view Ready sorting": "manual", "view Human grouping": "manual"})
-        self.assertEqual(code, 1)
+        self.assertEqual((left, code), ({}, 0))
         self.assertEqual([name for _, name in self.options(github, "Status")], setup.tracker.STATUSES)
         self.assertEqual([name for _, name in self.options(github, "Human action")], ["Decide", "Device check"])
         self.assertEqual({v["name"]: v["filter"] for v in github.board["views"]["nodes"]},
@@ -210,7 +214,7 @@ class Board(Case):
         code, out = self.run_setup(github, "--apply")
         states = self.states(out)
         self.assertEqual(states["view Bugs"], "differs")
-        self.assertEqual(github.writes.count("updateProjectV2Field"), 1)  # only Priority lacked options
+        self.assertEqual(github.writes.count("updateProjectV2Field"), 1)
         self.assertEqual(self.options(github, "Priority"),
                          [("o-High", "High"), (mock.ANY, "Medium"), (mock.ANY, "Low"), ("o-Urgent", "Urgent")])
         self.assertEqual(self.options(github, "Human action"),
@@ -262,7 +266,7 @@ class Board(Case):
         code, out = self.run_setup(github, "--apply")
         self.assertEqual(code, 1)
         self.assertIn(f"FAILED   {STATUS_OPTIONS}: no permission", out)
-        self.assertIn("createProjectV2View", github.writes)
+        self.assertIn("view", github.writes)
 
 
 class PlainIssues(Case):
@@ -297,13 +301,11 @@ class NotGitHub(Case):
 
 
 class Template(unittest.TestCase):
-    """issue-tracker.template.md declares the board; the script must create that board."""
-
     text = (TOOLS.parent / "issue-tracker.template.md").read_text(encoding="utf-8")
 
     def rows(self, heading):
         section = re.search(rf"(?ms)^### {heading}\n(.*?)(?=^###? )", self.text)[1]
-        table = re.search(r"(?m)(?:^\|.*\n)+", section)[0].splitlines()  # the first table
+        table = re.search(r"(?m)(?:^\|.*\n)+", section)[0].splitlines()
         return [[cell.strip() for cell in line.strip("|").split("|")] for line in table[2:]]
 
     def test_the_views_table_is_the_scripts(self):

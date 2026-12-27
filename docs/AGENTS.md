@@ -30,8 +30,7 @@ Read these **when you reach that situation**, not upfront:
 | Validating docs         | `.claude/agents/validation-docs.md` |
 | Testing docs for LLMs   | `.claude/agents/validation-llm.md` |
 | Creating skills/agents  | `CREATING_AGENTS.md`          |
-| Creating GitHub issues  | `issue-tracker.md`            |
-| Setting up or repairing the issue tracker | `issue-tracker.md` |
+| Creating GitHub issues, setting up or repairing the tracker | `issue-tracker.md` |
 | Running a job           | `tools/STANDARD_JOBS.md`, `tools/jobs.md` |
 
 **Project-specific situations** (threat model, special test docs, ...) are listed in [project-index.md](project-index.md), if it exists — never add rows to the table above.
@@ -103,4 +102,4 @@ A row whose file the project declined (a `declined:` line in `docs/.aidocs-versi
 > **Setup:** See [CREATING_AGENTS.md](CREATING_AGENTS.md) for how to create and register skills and agents.
 
 
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-27

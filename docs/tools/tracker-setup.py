@@ -37,22 +37,20 @@ import subprocess
 import sys
 from importlib import util
 from pathlib import Path
-from typing import Callable, NamedTuple, Optional
+from typing import Callable, Literal, NamedTuple, Optional
 
 TOOLS = Path(__file__).resolve().parent
-ROOT = TOOLS.parent.parent  # the clone that holds this script
+ROOT = TOOLS.parent.parent
 sys.path.insert(0, str(TOOLS))
-import tracker  # noqa: E402  (column names, Human action, repository and board resolution)
+import tracker  # noqa: E402
 
 _spec = util.spec_from_file_location("check_issues", TOOLS / "check-issues.py")
 check_issues = util.module_from_spec(_spec)
 _spec.loader.exec_module(check_issues)
 
-# --- The declared target (issue-tracker.md) ---------------------------------
 
 PRIORITIES = list(tracker.PRIORITY_ORDER)
 
-# Color and description of an option this script creates; an existing one keeps its own.
 OPTION_STYLES = {
     "Backlog": ("GRAY", "Ideas, future work, unprioritized"),
     "Refine": ("PURPLE", "Needs refinement or a precondition before it is actionable"),
@@ -83,7 +81,7 @@ class View(NamedTuple):
     name: str
     layout: str
     filter: str
-    group: Optional[str] = None  # grouping and sorting have no API: set by hand
+    group: Optional[str] = None
     sort: Optional[str] = None
 
 
@@ -101,15 +99,14 @@ VARIABLE = "TRACKER_PROJECT"
 SECRET = "PROJECT_TOKEN"
 WORKFLOW_FILE = ".github/workflows/tracker-in-progress.yml"
 
-# --- GitHub ------------------------------------------------------------------
 
 
 class ReadError(Exception):
-    """GitHub could not be read: nothing can be said about the setup."""
+    pass
 
 
 class WriteError(Exception):
-    """One change failed; the others can still run."""
+    pass
 
 
 def run_gh(*args, stdin=None):
@@ -124,7 +121,6 @@ def write(*args, stdin=None):
 
 
 def mutate(name, fields, select="clientMutationId"):
-    """Run the GraphQL mutation `name`; its input type is <Name>Input."""
     input_type = name[0].upper() + name[1:] + "Input"
     query = f"mutation($input: {input_type}!) {{ {name}(input: $input) {{ {select} }} }}"
     out = write("api", "graphql", "--input", "-",
@@ -133,7 +129,6 @@ def mutate(name, fields, select="clientMutationId"):
 
 
 def rest_value(path, jq):
-    """The value at a REST path, or None when it does not exist."""
     result = run_gh("api", path, "--jq", jq)
     if result.returncode == 0:
         return result.stdout.strip()
@@ -163,7 +158,7 @@ query($owner: String!, $number: Int!) {
       id title url
       repositories(first: 100) { nodes { nameWithOwner } }
       fields(first: 50) { nodes {
-        ... on ProjectV2FieldCommon { id name dataType }
+        ... on ProjectV2FieldCommon { id databaseId name dataType }
         ... on ProjectV2SingleSelectField { options { id name color description } } } }
       views(first: 50) { nodes {
         id name layout filter
@@ -196,7 +191,6 @@ def read_repository(repo):
 
 
 def read_board(project):
-    """The board `<owner>/<number>`, or None when there is no such board."""
     owner, number = project.split("/")
     kind = tracker.owner_kind(owner)
     data = tracker.gh_graphql(BOARD_QUERY % kind, tolerate="Could not resolve to a ProjectV2",
@@ -204,18 +198,16 @@ def read_board(project):
     return data and data[kind]["projectV2"]
 
 
-# --- Checks ------------------------------------------------------------------
 
 
 class Finding(NamedTuple):
     item: str
-    state: str  # ok, missing, differs, manual
+    state: Literal["ok", "missing", "differs", "manual"]
     detail: str = ""
     fix: Optional[Callable[[], object]] = None
 
 
 def labels_table(text):
-    """The labels of the Labels table in the filled issue-tracker.md."""
     section = re.search(r"(?ms)^## Labels[ \t]*$(.*?)(?=^## |\Z)", text)
     labels, in_table = [], False
     for line in (section.group(1) if section else "").splitlines():
@@ -255,11 +247,7 @@ def new_option(name):
 
 
 def merged_options(existing, wanted):
-    """The options to send: the wanted ones in order, then every other existing one.
-
-    An existing option is sent with its id, so the API keeps it and the items that hold it.
-    Returns (options, names that had to be created).
-    """
+    """An existing option is sent with its id, so the API keeps it and the items that hold it."""
     left, options, added = list(existing), [], []
     for name in wanted:
         match = (next((o for o in left if o["name"] == name), None)
@@ -323,12 +311,11 @@ def field_checks(board, test_kinds):
 
 
 def wanted_filter(view, types):
-    """The view's filter for this repository: a type it lacks natively is a label."""
     return re.sub(r"^type:(\w+)",
                   lambda m: m[0] if m[1].lower() in types else f"label:type:{m[1].lower()}", view.filter)
 
 
-def view_checks(board, types, reset):
+def view_checks(project, board, types, reset):
     views = {}
     for view in board["views"]["nodes"]:
         views.setdefault(view["name"].casefold(), view)
@@ -337,10 +324,20 @@ def view_checks(board, types, reset):
         return lambda: mutate("updateProjectV2View", {"viewId": view_id, **changes})
 
     def create(view, wanted):
-        made = mutate("createProjectV2View",
-                      {"projectId": board["id"], "name": view.name, "layout": view.layout},
-                      select="projectV2View { id }")
-        update(made["projectV2View"]["id"], filter=wanted)()
+        """Only the REST call sets grouping and sorting, and only when it creates the view."""
+        fields = {f["name"]: f["databaseId"] for f in read_board(project)["fields"]["nodes"] if f}
+        absent = [name for name in (view.group, view.sort) if name and name not in fields]
+        if absent:
+            raise WriteError(f"the board has no field '{absent[0]}' yet; add it, then rerun")
+        body = {"name": view.name, "layout": view.layout.split("_")[0].lower(), "filter": wanted}
+        if view.group:
+            body["group_by"] = [fields[view.group]]
+        if view.sort:
+            body["sort_by"] = [[fields[view.sort], "asc"]]
+        owner, number = project.split("/")
+        scope = "orgs" if tracker.owner_kind(owner) == "organization" else "users"
+        write("api", f"{scope}/{owner}/projectsV2/{number}/views", "-X", "POST", "--input", "-",
+              stdin=json.dumps(body))
 
     findings, adopted = [], None
     for view in VIEWS:
@@ -360,7 +357,6 @@ def view_checks(board, types, reset):
             if found["layout"] == view.layout and current == wanted:
                 findings.append(Finding(item, "ok"))
             elif found["layout"] == view.layout and not current:
-                # A run that stopped between creating a view and filtering it leaves this.
                 findings.append(Finding(item, "missing", f"set the filter {wanted}",
                                         update(found["id"], filter=wanted)))
             else:
@@ -395,7 +391,7 @@ def board_checks(repo, project, board, test_kinds, reset_views):
             "repository link", "missing", f"link {repo['name']} to the board",
             lambda: mutate("linkProjectV2ToRepository", {"projectId": board["id"], "repositoryId": repo["id"]})),
         *field_checks(board, test_kinds),
-        *view_checks(board, repo["types"], reset_views),
+        *view_checks(project, board, repo["types"], reset_views),
     ]
 
     enabled = {w["name"]: w["enabled"] for w in board["workflows"]["nodes"]}
@@ -443,7 +439,6 @@ def secret_check(repo):
 
 
 def evaluate(args, name):
-    """Read GitHub and return (findings, board or None, board mode)."""
     repo = read_repository(name)
     findings = label_checks(repo)
     project = (args.project or os.environ.get(VARIABLE)
@@ -468,11 +463,9 @@ def evaluate(args, name):
     return findings + board_checks(repo, project, board, args.test_kind, args.reset_views), board, True
 
 
-# --- Run ---------------------------------------------------------------------
 
 
 def apply_fixes(args, name):
-    """Run fixes until none is new: a created board brings its own items."""
     tried = set()
     while True:
         fixes = [f for f in evaluate(args, name)[0] if f.fix and f.item not in tried]

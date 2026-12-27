@@ -132,7 +132,7 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 
 ### Views
 
-`tracker-setup.py` creates these views with their layout and filter. Set grouping and sorting by hand: the API cannot.
+`tracker-setup.py` creates these views with their layout, filter, grouping and sorting. No API changes the grouping or sorting of a view that exists: set them by hand. Add the Sub-issues progress column to the Epics view by hand.
 
 | View    | Layout | Filter | Purpose |
 |---------|--------|--------|---------|
