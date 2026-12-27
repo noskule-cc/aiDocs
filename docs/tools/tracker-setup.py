@@ -166,7 +166,7 @@ query($owner: String!, $number: Int!) {
       repositories(first: 100) { nodes { nameWithOwner } }
       fields(first: 50) { nodes {
         ... on ProjectV2FieldCommon { id databaseId name dataType }
-        ... on ProjectV2SingleSelectField { options { id name color description } } } }
+        ... on ProjectV2SingleSelectField { isIssueField options { id name color description } } } }
       views(first: 50) { nodes {
         id name layout filter
         groupByFields(first: 5) { nodes { ... on ProjectV2FieldCommon { name } } }
@@ -286,6 +286,9 @@ def field_checks(board, test_kinds):
             return Finding(item, "missing", "create it with " + ", ".join(wanted), lambda: mutate(
                 "createProjectV2Field", {"projectId": board["id"], "name": name, "dataType": "SINGLE_SELECT",
                                          "singleSelectOptions": [new_option(o) for o in wanted]}))
+        if field.get("isIssueField"):
+            return Finding(item, "differs", f"'{name}' is the organization's issue field, which tracker.py "
+                           "does not read; remove it from the board, then rerun")
         if field["dataType"] != "SINGLE_SELECT":
             return Finding(item, "differs", f"'{field['name']}' is not a single-select field")
         existing, renamed = field["options"], ""
@@ -397,11 +400,16 @@ def view_checks(project, board, types, reset):
 def board_checks(repo, project, board, test_kinds, reset_views):
     linked = any(r["nameWithOwner"].casefold() == repo["name"].casefold()
                  for r in board["repositories"]["nodes"])
+    if linked:
+        link = Finding("repository link", "ok")
+    elif project.split("/")[0].casefold() != repo["owner"]["login"].casefold():
+        link = Finding("repository link", "ok", "none: GitHub links a board only to its owner's repositories")
+    else:
+        link = Finding("repository link", "missing", f"link {repo['name']} to the board", lambda: mutate(
+            "linkProjectV2ToRepository", {"projectId": board["id"], "repositoryId": repo["id"]}))
     findings = [
         Finding("board", "ok", f"{project} '{board['title']}'"),
-        Finding("repository link", "ok") if linked else Finding(
-            "repository link", "missing", f"link {repo['name']} to the board",
-            lambda: mutate("linkProjectV2ToRepository", {"projectId": board["id"], "repositoryId": repo["id"]})),
+        link,
         *field_checks(board, test_kinds),
         *view_checks(project, board, repo["types"], reset_views),
     ]

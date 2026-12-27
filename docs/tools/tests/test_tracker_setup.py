@@ -292,6 +292,20 @@ class ReviewFindings(Case):
         _, out = self.run_setup(github, "--create-board", "New", "--apply")
         self.assertEqual((self.states(out)["board"], set(github.writes)), ("differs", {"label"}))
 
+    def test_a_board_of_another_owner_is_not_linked(self):
+        github = FakeGitHub(board=fresh_board(repositories=()))
+        _, out = self.run_setup(github, "--project", "someone/1", "--apply")
+        self.assertEqual(self.states(out)["repository link"], "ok")
+        self.assertNotIn("linkProjectV2ToRepository", github.writes)
+
+    def test_an_organization_issue_field_is_not_updated(self):
+        priority = {**field("Priority"), "isIssueField": True}
+        github = FakeGitHub(board=fresh_board(fields=[field("Status", *setup.tracker.STATUSES), priority]),
+                            variable="acme/1")
+        _, out = self.run_setup(github, "--apply")
+        self.assertEqual(self.states(out)["Priority field"], "differs")
+        self.assertNotIn("updateProjectV2Field", github.writes)
+
     def test_a_repository_that_is_not_owner_name_exits_2(self):
         err = io.StringIO()
         with redirect_stderr(err):

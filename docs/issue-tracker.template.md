@@ -164,7 +164,7 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 
 The plan run compares GitHub with this document and changes nothing. `--apply` adds what is missing and prints the result.
 
-It sets up a board when `--project`, `$TRACKER_PROJECT` or the repository variable `TRACKER_PROJECT` names one, or with `--create-board`. Without a board it creates only the `type:` and feature labels. Feature labels come from the [Labels](#labels) table. A board needs the `gh` scope `project` (`gh auth refresh -s project`).
+It sets up a board when `--project`, `$TRACKER_PROJECT` or the repository variable `TRACKER_PROJECT` names one, or with `--create-board`. Without a board it creates only the `type:` and feature labels. Feature labels come from the [Labels](#labels) table. A board needs the `gh` scope `project` (`gh auth refresh -s project`). GitHub links a board only to repositories of the board's owner, so a board of another owner stays unlinked. Priority and Human action must be fields of the board: `tracker.py` does not read an organization's issue field of the same name.
 
 | Flag | Effect |
 |------|--------|
