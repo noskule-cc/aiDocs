@@ -222,16 +222,16 @@ class Finding(NamedTuple):
 
 def labels_table(text):
     section = re.search(r"(?ms)^## Labels[ \t]*$(.*?)(?=^## |\Z)", text)
-    labels, in_table, column = [], False, 0
+    labels, in_table, column = [], False, None
     for line in (section.group(1) if section else "").splitlines():
         if not line.startswith("|"):
             in_table = False
             continue
-        cells = [cell.strip() for cell in line.split("|")[1:-1]]
-        if "Label" in cells:
-            column, in_table = cells.index("Label"), True
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if not in_table:
+            in_table, column = True, cells.index("Label") if "Label" in cells else None
             continue
-        cell = cells[column] if in_table and column < len(cells) else ""
+        cell = cells[column] if column is not None and column < len(cells) else ""
         if cell.strip("-: "):
             labels += [name for name in re.findall(r"`([^`]+)`", cell) or [cell]
                        if not name.startswith("<")]
