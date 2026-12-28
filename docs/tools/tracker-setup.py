@@ -199,8 +199,8 @@ def read_repository(repo):
 def linked_board(repo, title):
     owner, name = repo.split("/")
     boards = tracker.gh_graphql(LINKED_BOARDS_QUERY, owner=owner, name=name)["repository"]["projectsV2"]["nodes"]
-    return next((f"{b['owner']['login']}/{b['number']}" for b in boards
-                 if b and not b["closed"] and b["title"] == title), None)
+    return [f"{b['owner']['login']}/{b['number']}" for b in boards
+            if b and not b["closed"] and b["title"] == title]
 
 
 def read_board(project):
@@ -261,16 +261,21 @@ def new_option(name):
 
 def merged_options(existing, wanted):
     """An existing option is sent with its id, so the API keeps it and the items that hold it."""
-    by_name = {o["name"].casefold(): o for o in existing}
-    options = [by_name.get(name.casefold()) or new_option(name) for name in wanted]
-    added = [name for name in wanted if name.casefold() not in by_name]
-    standard, before = {name.casefold() for name in wanted}, None
+    matched = {}
+    for name in wanted:
+        match = (next((o for o in existing if o["name"] == name), None)
+                 or next((o for o in existing if o["name"].casefold() == name.casefold()), None))
+        if match and match["id"] not in {o["id"] for o in matched.values()}:
+            matched[name] = match
+    options = [matched.get(name) or new_option(name) for name in wanted]
+    standard, before = {o["id"] for o in matched.values()}, None
     for option in existing:
-        if option["name"].casefold() not in standard:
-            # An option the standard does not name stays behind the one it followed.
-            options.insert(options.index(before) + 1 if before else 0, option)
+        if option["id"] not in standard:
+            # An option the standard does not use stays behind the one it followed.
+            at = next(i for i, o in enumerate(options) if o is before) + 1 if before else 0
+            options.insert(at, option)
         before = option
-    return options, added
+    return options, [name for name in wanted if name not in matched]
 
 
 def field_checks(board, test_kinds):
@@ -321,6 +326,8 @@ def field_checks(board, test_kinds):
     human = fields.get(tracker.HUMAN_FIELD)
     others = [o for o in (human or {}).get("options", []) if o["name"].casefold() != tracker.DECIDE.casefold()]
     finding = single_select(tracker.HUMAN_FIELD, wanted)
+    if finding.state == "differs":
+        return findings + [finding]
     if not test_kinds and not others and (human is None or finding.state == "ok"):
         finding = Finding(finding.item, "manual", "name the manual test kinds: --test-kind <name>")
     elif not test_kinds and finding.state == "ok":
@@ -333,7 +340,7 @@ def wanted_filter(view, types):
                   lambda m: m[0] if m[1].lower() in types else f"label:type:{m[1].lower()}", view.filter)
 
 
-def view_checks(project, board, types, reset):
+def view_checks(project, board, types, reset, usable):
     views = {}
     for view in board["views"]["nodes"]:
         views.setdefault(view["name"].casefold(), view)
@@ -360,6 +367,7 @@ def view_checks(project, board, types, reset):
     findings, adopted = [], None
     for view in VIEWS:
         item, wanted = f"view {view.name}", wanted_filter(view, types)
+        needs = view.group or view.sort
         found = views.get(view.name.casefold())
         first = views.get("view 1")
         if (found is None and view.name == "Backlog" and first
@@ -367,6 +375,8 @@ def view_checks(project, board, types, reset):
             adopted = first["name"]
             findings.append(Finding(item, "missing", f"'{adopted}' becomes {view.name}, filter {wanted}",
                                     update(first["id"], name=view.name, filter=wanted)))
+        elif found is None and needs and needs not in usable:
+            findings.append(Finding(item, "manual", f"needs the field '{needs}' first"))
         elif found is None:
             findings.append(Finding(item, "missing", f"create it, filter {wanted}",
                                     lambda view=view, wanted=wanted: create(view, wanted)))
@@ -410,9 +420,11 @@ def board_checks(repo, project, board, test_kinds, reset_views):
     findings = [
         Finding("board", "ok", f"{project} '{board['title']}'"),
         link,
-        *field_checks(board, test_kinds),
-        *view_checks(project, board, repo["types"], reset_views),
     ]
+    fields = field_checks(board, test_kinds)
+    usable = {f["name"] for f in board["fields"]["nodes"] if f} | {
+        finding.item.removesuffix(" field") for finding in fields if finding.fix}
+    findings += fields + view_checks(project, board, repo["types"], reset_views, usable)
 
     enabled = {w["name"]: w["enabled"] for w in board["workflows"]["nodes"]}
     findings += [Finding(f"workflow {name}", "ok") if enabled.get(name) else
@@ -465,7 +477,11 @@ def evaluate(args, name):
                or rest_value(f"repos/{name}/actions/variables/{VARIABLE}", ".value"))
     named = bool(project)
     if not project and args.create_board:
-        project = linked_board(name, args.create_board)
+        titled = linked_board(name, args.create_board)
+        if len(titled) > 1:
+            return findings + [Finding("board", "manual", f"{' and '.join(titled)} are both titled "
+                                       f"'{args.create_board}'; name one with --project")], None, True
+        project = titled[0] if titled else None
     if not project:
         if not args.create_board:
             return findings, None, False

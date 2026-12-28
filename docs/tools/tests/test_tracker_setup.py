@@ -21,7 +21,7 @@ class FakeGitHub:
     def __init__(self, types=(), labels=(), board=None, variable=None, secrets=("PROJECT_TOKEN",)):
         self.types, self.labels, self.secrets = list(types), list(labels), list(secrets)
         self.board, self.variable = board, variable
-        self.writes, self.serial = [], 0
+        self.writes, self.queries, self.serial = [], [], 0
 
     def new_id(self):
         self.serial += 1
@@ -40,6 +40,7 @@ class FakeGitHub:
             self.writes.append(name)
             return answer(json.dumps({"data": {name: getattr(self, name)(**body["variables"]["input"])}}))
         if cmd[:3] == ["gh", "api", "graphql"]:
+            self.queries.append(cmd[4])
             return answer(json.dumps({"data": self.query(cmd[4])}))
         if cmd[:3] == ["gh", "label", "create"]:
             self.writes.append("label")
@@ -52,6 +53,8 @@ class FakeGitHub:
         if cmd[:2] == ["gh", "api"]:
             path = next(part for part in cmd[2:] if not part.startswith("-"))
             if path.endswith("/views"):
+                if path != "orgs/acme/projectsV2/1/views":
+                    return answer(code=1, err="gh: Not Found (HTTP 404)")
                 self.writes.append("view")
                 self.board["views"]["nodes"].append(self.rest_view(**json.loads(input)))
                 return answer()
@@ -306,6 +309,25 @@ class ReviewFindings(Case):
         self.assertEqual(self.states(out)["Priority field"], "differs")
         self.assertNotIn("updateProjectV2Field", github.writes)
 
+    def test_options_that_differ_only_in_case_all_survive(self):
+        board = fresh_board(fields=[field("Status", *setup.tracker.STATUSES),
+                                    field("Priority", "high", "Urgent", "High", "Medium")])
+        github = FakeGitHub(board=board, variable="acme/1")
+        self.run_setup(github, "--apply")
+        self.assertEqual(self.options(github, "Priority"), [("o-high", "high"), ("o-Urgent", "Urgent"),
+                         ("o-High", "High"), ("o-Medium", "Medium"), (mock.ANY, "Low")])
+
+    def test_a_human_action_field_in_another_case_differs(self):
+        board = fresh_board(fields=[field("Status", *setup.tracker.STATUSES), field("human action", "Decide", "X")])
+        states = self.states(self.run_setup(FakeGitHub(board=board, variable="acme/1"))[1])
+        self.assertEqual((states["Human action field"], states["view Human"]), ("differs", "manual"))
+
+    def test_a_view_that_needs_a_field_nobody_creates_is_manual(self):
+        github = FakeGitHub(board=fresh_board(), variable="acme/1")
+        _, out = self.run_setup(github, "--apply")
+        self.assertEqual(self.states(out)["view Human"], "manual")
+        self.assertNotIn("FAILED", out)
+
     def test_a_repository_that_is_not_owner_name_exits_2(self):
         err = io.StringIO()
         with redirect_stderr(err):
@@ -319,6 +341,7 @@ class PlainIssues(Case):
         code, out = self.run_setup(github, "--apply")
         self.assertEqual(code, 0, out)
         self.assertEqual(set(github.writes), {"label"})
+        self.assertFalse([q for q in github.queries if "projectsV2" in q], "plain mode needs no project scope")
         self.assertEqual(sorted(github.labels),
                          ["type:documentation", "type:epic", "type:idea", "type:refactor", "type:spike",
                           "type:story", "ui"])
