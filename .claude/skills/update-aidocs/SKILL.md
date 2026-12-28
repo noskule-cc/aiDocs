@@ -14,7 +14,7 @@ Every shipped file classifies into exactly one of:
 
 | Class | Files | On update |
 |-------|-------|-----------|
-| **Upstream-owned** | UPPERCASE `.md` in `docs/` (incl. `README.md`), `*.template.md` / `*.template`, upstream-shipped files under `.claude/`, tool scripts and `docs/tools/standard-set.json` | apply changes |
+| **Upstream-owned** | UPPERCASE `.md` in `docs/` (incl. `README.md`), `*.template.md` / `*.template`, upstream-shipped files under `.claude/`, tool scripts, `docs/tools/.gitignore` and `docs/tools/standard-set.json` | apply changes |
 | **Project-owned** | Filled template copies (`issue-tracker.md`, `wiki.md`, `skills-and-agents.md`, `tools/jobs.md`, ...), `docs/project-index.md`, project's own docs/skills/agents, `docs/.aidocs-version` | never touch |
 
 **Workflow copies.** `docs/tools/tracker-in-progress.yml` and `docs/tools/docs-lint.yml` are upstream-owned, but the copies under `.github/workflows/` are project-owned. Never touch them. When either upstream file changed, say so in the report so the user can re-copy it.
@@ -29,11 +29,14 @@ Every shipped file classifies into exactly one of:
 
    | `$ARGUMENTS` | New ref |
    |--------------|---------|
-   | empty | the newest release: `git -C <clone> tag --list 'v*' --sort=-v:refname \| head -1` |
+   | empty | the newest release: `git -C <clone> tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname \| grep -v -- - \| head -1` |
    | a release tag, for example `v1.0.0` | that release |
    | `main` or another git ref | that ref. `main` holds changes that are not released |
 
-   Releases are the tags `v<major>.<minor>.<patch>` of the upstream repository. Each has release notes on the upstream release page. Tell the user which release the project gets, and name it in the report.
+   Releases are the tags `v<major>.<minor>.<patch>` of the upstream repository. Each has release notes on the upstream release page. Tell the user which release the project gets, and name it in the report. Two cases stop the run before the plan:
+
+   - **No release tag found** (the command prints nothing): the clone has no full history, or `source:` names a repository without releases. Clone again with full history, or ask the user for a ref.
+   - **The stamp is ahead of the new ref** (`git -C <clone> merge-base --is-ancestor <new> <stamp commit>` succeeds and the two differ): the project took `main` after that release. An update would downgrade it. Tell the user and stop, or take `main` again if the user says so.
 
 3. **Apply the migration map first.** These upstream renames and retirements must be treated as lineage, not as a plain delete+add:
 
