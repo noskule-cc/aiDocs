@@ -196,6 +196,8 @@ def build_plan(root, clone, new_ref, cd):
         action = classify(local, old, new)
         if action is Action.ADD and filled in declines:
             return entry(filled, Action.DECLINED, declines[filled])
+        if action is Action.ADD and filled != path:
+            note = f"to decline it: 'declined: {filled} | <reason>'"
         if action is Action.CONFLICT and new is None:
             note = "removed upstream, changed locally. " + note
         return entry(path, action, note)

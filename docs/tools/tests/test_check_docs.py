@@ -561,7 +561,26 @@ class ConsumerTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertReported(errors, f"{STAMP}:4", "'docs/nonsense.md'",
                             "not in the standard set")
-        self.assertReported(errors, f"{STAMP}:5", "'docs/wiki.template.md'")
+        self.assertReported(errors, f"{STAMP}:5", "'docs/wiki.template.md'",
+                            "decline its filled path 'docs/wiki.md'")
+
+    def tracker_scripts(self):
+        paths = ("docs/tools/tracker.py", "docs/tools/check-issues.py",
+                 "docs/tools/issue-graph.py", "docs/tools/tracker-setup.py")
+        self.repo.manifest["fixed"] += paths
+        return paths
+
+    def test_declining_a_script_that_a_kept_script_imports_is_an_error(self):
+        self.tracker_scripts()
+        self.stamp("docs/tools/tracker.py | plain issues")
+        _, errors, _ = self.repo.check()
+        self.assertReported(errors, STAMP, "'docs/tools/tracker.py' is declined",
+                            "docs/tools/check-issues.py")
+
+    def test_declining_a_script_with_everything_that_imports_it_is_accepted(self):
+        self.stamp(*(f"{path} | no GitHub issues" for path in self.tracker_scripts()))
+        _, errors, _ = self.repo.check()
+        self.assertFalse([e for e in errors if "import it" in e], errors)
 
     def test_malformed_declined_lines_are_errors_and_decline_nothing(self):
         self.repo.write("docs/GUIDE.md", "# Guide\n\n[x](testing.md)\n")

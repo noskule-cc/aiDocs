@@ -105,6 +105,10 @@ class UpdateTest(unittest.TestCase):
     def test_add_for_template_with_no_filled_copy_and_no_decline(self):
         self.assertEqual(self.action("docs/changelog.template.md"), "add")
 
+    def test_the_add_row_of_a_template_names_the_path_to_decline(self):
+        self.assertIn("declined: docs/changelog.md |", self.plan()["docs/changelog.template.md"]["detail"])
+        self.assertEqual(self.plan()["docs/NEW.md"]["detail"], "")
+
     def test_update_when_local_equals_old(self):
         self.assertEqual(self.action("docs/AGENTS.md"), "update")
 

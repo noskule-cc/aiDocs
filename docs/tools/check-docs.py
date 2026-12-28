@@ -129,6 +129,9 @@ def load_declines(root: Path, manifest) -> dict:
         if not path or not reason:
             error(f"{where}: declined line needs a path and a reason, as "
                   f"'declined: <path> | <reason>'")
+        elif path in manifest["templates"]:
+            error(f"{where}: declined path '{path}' is a template - decline "
+                  f"its filled path '{manifest['templates'][path]}'")
         elif path not in known:
             error(f"{where}: declined path '{path}' is not in the standard "
                   f"set ({MANIFEST})")
@@ -486,6 +489,13 @@ def shipped_files(root: Path) -> set:
                 and p.count("/") == 1)}
 
 
+# A script and the scripts that import it: declining the first breaks the rest.
+IMPORTED_BY = {
+    "docs/tools/tracker.py": ("docs/tools/check-issues.py", "docs/tools/issue-graph.py",
+                              "docs/tools/tracker-setup.py"),
+}
+
+
 def check_standard_set(root: Path, manifest, declines):
     """The manifest and the tree list the same files (issue #81). In the
     standard repo any difference is an error. A consuming project (it has the
@@ -504,6 +514,11 @@ def check_standard_set(root: Path, manifest, declines):
         if (root / path).exists():
             error(f"{STAMP}: '{path}' is declined ({reason}) but exists - "
                   f"delete the file or remove the decline")
+    for path, users in IMPORTED_BY.items():
+        kept = [u for u in users if u not in declines]
+        if path in declines and kept:
+            error(f"{STAMP}: '{path}' is declined but {', '.join(kept)} import "
+                  f"it - remove the decline, or decline them too")
     for path in manifest["fixed"]:
         if not (root / path).is_file() and path not in declines:
             warn(f"{path}: standard file missing - run /update-aidocs, or "

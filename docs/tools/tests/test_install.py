@@ -32,6 +32,8 @@ def install(root: Path):
         "source: https://github.com/noskule-cc/aiDocs\ncommit: 0000000\n", encoding="utf-8")
 
 
+@unittest.skipIf((REPO / "docs/.aidocs-version").is_file(),
+                 "a consuming project has no templates to install from; upstream runs this")
 class InstalledProduct(unittest.TestCase):
     def test_installed_standard_passes_check_docs(self):
         with tempfile.TemporaryDirectory() as tmp:
