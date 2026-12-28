@@ -12,6 +12,7 @@ For developers using AI coding assistants. Works with any language, platform, or
   - **Wiki** — How the software works (features, architecture, domain concepts)
 - **Skills** — Lightweight auto-triggered and slash-command actions for Claude Code (job runners, documentation rules)
 - **Sub-agents** — Specialized instruction sets for issue writing and documentation validation
+- **Tracker setup** — One rerunnable script creates or completes the issue tracker, as a Projects v2 board or plain issues. Tracker and CI setup support GitHub only
 - **Jobs registry** — The standard's jobs and the project's own, each with a trigger for when to run it
 - **Bring your own method** — aiDocs documents the project and prescribes no development workflow. Task organisation, review, testing discipline and PR shape belong to a method stack; [pstack](https://github.com/michael-denyer/pstack-claude) is the recommended one, never a dependency. The single gate aiDocs adds is the pre-PR documentation contract in [AGENTS.md](docs/AGENTS.md)
 - **AI-tool independent** — One entry point for Claude, Copilot, Cursor, and Codex via a single [AGENTS.md](docs/AGENTS.md)
@@ -118,6 +119,9 @@ docs/
 └── tools/
     ├── check-docs.py               # Mechanical structural checks
     ├── docs-lint.yml               # CI workflow for check-docs.py (copied to .github/workflows/ by /setup)
+    ├── tracker.py                  # Board state and hygiene (status, check, roadmap, move)
+    ├── tracker-setup.py            # Create or complete the tracker setup (GitHub only)
+    ├── tracker-in-progress.yml     # CI workflow moving issues to In Progress and Review
     ├── check-issues.py             # Issue hierarchy checks (types, labels, parents, epics, prose order)
     ├── issue-graph.py              # Work graph of an epic (Mermaid, from blocked-by links)
     ├── update-aidocs.py            # Plan and apply an upstream update (used by /update-aidocs)

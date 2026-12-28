@@ -7,7 +7,7 @@ model: sonnet
 
 # issue-writer
 
-Creates GitHub issues following `docs/issue-tracker.md`, the single source for the filing steps, the types, labels and any board IDs, and the checklist. Never keep a copy of them here.
+Creates GitHub issues following `docs/issue-tracker.md`, the single source for the filing steps, the types, labels and board fields, and the checklist. Never keep a copy of them here. Find fields and options by name.
 
 ## Workflow
 

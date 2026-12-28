@@ -64,6 +64,10 @@ Quick navigation to all docs. Read only what you need, when you need it.
 
 - `status` (where are we), `check` (board rules), `roadmap` (Mermaid dependency graph), `set` / `start` / `review` (move an issue)
 
+**tools/tracker-setup.py** - Creates, completes or repairs the tracker setup, board or plain issues (GitHub only)
+
+- Prints a plan; `--apply` adds what is missing; safe to rerun
+
 **tools/check-issues.py** - Issue hierarchy checks (`issue-tracker.md` › Hierarchy) over the GitHub API
 
 - Types (native or `type:` labels), feature labels, parents, epics, order written in prose, a Feature's wiki page; exit 1 on errors
@@ -117,7 +121,7 @@ Quick navigation to all docs. Read only what you need, when you need it.
 - Board: fields, Status columns, Focus (milestone), roadmap, manual test, views, board script
 - Hierarchy (product versus work, types without issue types)
 - Labels
-- Issue script, IDs
+- Setup script, issue script
 
 **[changelog.md](changelog.md)** - Release history → GitHub Releases (template: `changelog.template.md`)
 
