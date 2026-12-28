@@ -1,7 +1,7 @@
 ---
 name: update-aidocs
-description: Update this project's aiDocs standard files from the upstream aiDocs repository. Use when the user asks to update aiDocs or pull the latest standard.
-argument-hint: "[git ref, default: upstream main HEAD]"
+description: Update this project's aiDocs standard files from the upstream aiDocs repository. Use when the user asks to update aiDocs or pull the latest standard. Takes the newest release by default.
+argument-hint: "[release tag or git ref, default: newest release]"
 ---
 
 Pull upstream changes of the aiDocs standard into this project without touching anything the project owns.
@@ -25,7 +25,15 @@ Every shipped file classifies into exactly one of:
 
 1. **Read the stamp** — `docs/.aidocs-version` holds `commit:` (the adopted upstream sha), `source:`, `updated:` and a `declined:` line for each file the project chose not to have. The format is in the [setup skill](../setup/SKILL.md).
 
-2. **Fetch upstream** — clone the source into a temp dir with full history. New ref = `$ARGUMENTS` or upstream main HEAD. Run the script from the clone, so the newest logic always runs.
+2. **Fetch upstream** — clone the source into a temp dir with full history. Run the script from the clone, so the newest logic always runs. The new ref is:
+
+   | `$ARGUMENTS` | New ref |
+   |--------------|---------|
+   | empty | the newest release: `git -C <clone> tag --list 'v*' --sort=-v:refname \| head -1` |
+   | a release tag, for example `v1.0.0` | that release |
+   | `main` or another git ref | that ref. `main` holds changes that are not released |
+
+   Releases are the tags `v<major>.<minor>.<patch>` of the upstream repository. Each has release notes on the upstream release page. Tell the user which release the project gets, and name it in the report.
 
 3. **Apply the migration map first.** These upstream renames and retirements must be treated as lineage, not as a plain delete+add:
 

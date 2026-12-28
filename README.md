@@ -32,7 +32,7 @@ Without Claude Code, do step 3 manually: configure `docs/README.md`, create `dev
 
 ### Update
 
-Run `/update-aidocs` — it diffs upstream against your version stamp and applies only upstream-owned changes: UPPERCASE standard files and `*.template.md` get updated, your filled copies and project files are never touched, and anything you modified is shown as a conflict before it's touched.
+Run `/update-aidocs` — it takes the newest release (`/update-aidocs v1.0.0` pins one, `/update-aidocs main` takes the unreleased head), diffs upstream against your version stamp and applies only upstream-owned changes: UPPERCASE standard files and `*.template.md` get updated, your filled copies and project files are never touched, and anything you modified is shown as a conflict before it's touched.
 
 **For AI Assistants:** Start at [docs/AGENTS.md](docs/AGENTS.md)
 

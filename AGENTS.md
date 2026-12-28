@@ -9,6 +9,7 @@ This repo **is** the aiDocs standard. Everything under `docs/` and the `.claude/
 
 - **Issues:** plain GitHub issues, no Projects v2 board. Issue types are unavailable (user-owned repo) — classify with labels. Put the estimate in the issue body. AI agents sign posts per the "Sign as an agent" convention in `docs/issue-tracker.template.md`.
 - **File naming:** see the File Naming rule in `docs/DOCUMENTATION_GUIDELINES.md` — UPPERCASE = fixed standard files, lowercase = project-specific content, `*.template.md` = copy-and-fill templates.
+- **Releases:** a release is a tag `v<major>.<minor>.<patch>` on a commit of `main` with green CI, published as a GitHub release with hand-written notes (install or update, newest changes, known limits). `/update-aidocs` takes the newest tag by default, so consuming projects get a change only after its release. Major = an update needs manual migration in the project, minor = new files or behaviour, patch = fixes.
 - **Checks before committing docs:** `npx markdownlint-cli2 "**/*.md"` and `python docs/tools/check-docs.py` — CI runs both on every PR and on every push to `main`.
 
 ## Standard-change checklist
