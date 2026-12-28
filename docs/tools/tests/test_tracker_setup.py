@@ -139,6 +139,9 @@ class Case(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         (self.root / "docs").mkdir()
+        self.tools = self.root / "docs/tools"
+        self.tools.mkdir()
+        (self.tools / "tracker-in-progress.yml").write_text("name: tracker-in-progress\n", encoding="utf-8")
         (self.root / "docs/issue-tracker.md").write_text(
             "## Labels\n\n| Label | Wiki pages |\n|---|---|\n| `ui` | `ui-*.md` |\n| `<feature>` | x |\n",
             encoding="utf-8")
@@ -147,6 +150,7 @@ class Case(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": REPO}, clear=True), \
                 mock.patch.object(setup, "ROOT", self.root), \
+                mock.patch.object(setup, "TOOLS", self.tools), \
                 mock.patch.object(setup.subprocess, "run", github.run), \
                 redirect_stdout(out), redirect_stderr(err):
             code = setup.main(list(args))
@@ -180,7 +184,7 @@ class Board(Case):
                          {v.name: v.filter for v in setup.VIEWS})
         self.assertEqual(github.variable, "acme/1")
         self.assertEqual((self.root / setup.WORKFLOW_FILE).read_bytes(),
-                         (TOOLS / "tracker-in-progress.yml").read_bytes())
+                         (self.tools / "tracker-in-progress.yml").read_bytes())
         self.assertIn("Pull request linked to issue → Review", out)
 
     def test_a_second_apply_writes_nothing(self):
