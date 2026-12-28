@@ -126,6 +126,7 @@ docs/
     ├── issue-graph.py              # Work graph of an epic (Mermaid, from blocked-by links)
     ├── update-aidocs.py            # Plan and apply an upstream update (used by /update-aidocs)
     ├── standard-set.json           # The shipped files, by class (read by check-docs.py)
+    ├── .gitignore                  # Keeps the tools' __pycache__ folders out of the project's commits
     ├── STANDARD_JOBS.md            # The standard's own jobs (fixed)
     ├── tests/                      # Offline tests of the tool scripts (CI)
     ├── evals.template.md           # Triage eval cases (run by /maintain full)

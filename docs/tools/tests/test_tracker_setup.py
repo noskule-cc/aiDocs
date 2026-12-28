@@ -350,6 +350,12 @@ class PlainIssues(Case):
                          ["type:documentation", "type:epic", "type:idea", "type:refactor", "type:spike",
                           "type:story", "ui"])
 
+    def test_the_label_column_is_found_by_its_header(self):
+        (self.root / "docs/issue-tracker.md").write_text(
+            "## Labels\n\n| Group | Label | Covers |\n|---|---|---|\n| app | `ui` | screens |\n", encoding="utf-8")
+        code, out = self.run_setup(FakeGitHub(types=ALL_TYPES, labels=["ui"]))
+        self.assertEqual(self.states(out).get("label ui"), "ok", out)
+
     def test_an_unfilled_labels_table_is_manual(self):
         (self.root / "docs/issue-tracker.md").write_text(
             "## Labels\n\n| Label | Wiki pages |\n|---|---|\n| `<feature>` | x |\n", encoding="utf-8")
