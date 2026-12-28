@@ -29,7 +29,7 @@ Every shipped file classifies into exactly one of:
 
    | `$ARGUMENTS` | New ref |
    |--------------|---------|
-   | empty | the newest release: `git -C <clone> tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname \| grep -v -- - \| head -1` |
+   | empty | the newest release: `git -C <clone> tag --list 'v*' --sort=-v:refname \| grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \| head -1` |
    | a release tag, for example `v1.0.0` | that release |
    | `main` or another git ref | that ref. `main` holds changes that are not released |
 
