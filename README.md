@@ -81,7 +81,7 @@ A central registry of runnable tasks — validation, documentation checks, evals
 
 Mechanical checks run as a script, judgment stays with agents:
 
-- `tools/check-docs.py` — Structural checks (run in CI once the [shipped workflow](.claude/skills/setup/SKILL.md#step-2--apply) is installed): link resolution (case-sensitive), orphan pages, index consistency, template hygiene, standard-set references (every template reachable from `INDEX.md` and `/setup`, every shipped file listed in `tools/standard-set.json`)
+- `tools/check-docs.py` — Structural checks (run in CI once the [shipped workflow](.claude/skills/setup/SKILL.md#step-2--apply) is installed): link resolution (case-sensitive), orphan pages, index consistency, template hygiene, standard-set references (every template reachable from `INDEX.md` and `/setup`, every shipped file listed in `tools/standard-set.json`), one name per feature (warnings)
 - `validation-docs` — Judgment checks: duplicated knowledge, stale content, wiki structure
 - `validation-llm` — Effectiveness test: can a fresh LLM navigate the docs and correctly understand the project? Its triage eval mode scores the answers of the fresh readers that `/maintain full` starts on bug-report-phrased questions (`tools/evals.md`). Its rebuild modes write questions from the code and score what a reader can answer from the wiki alone
 
