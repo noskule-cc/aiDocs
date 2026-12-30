@@ -25,7 +25,6 @@ import argparse
 import os
 import re
 import sys
-from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tracker  # noqa: E402  (shares the gh GraphQL helper with the board script)
@@ -66,8 +65,7 @@ query($owner: String!, $name: String!, $cursor: String) {
 PROSE_DEPENDENCY = re.compile(r"\b(depends on|blocked by|blocks)\s+((?:#\d+(?:\s*(?:,|and|&)\s*)?)+)", re.I)
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 WIKI_REFERENCE = re.compile(r"(?im)^[\s>*-]*\**wiki( page)?\**\s*:|/wiki/|\bwiki/\S+\.md")
-EPICS_SETTING = re.compile(r"(?mi)^Epics:[ \t]*(yes|no)\b")
-TRACKER_DOC = Path(__file__).resolve().parent.parent / "issue-tracker.md"
+TRACKER_DOC = tracker.TRACKER_DOC
 REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
 ACCEPTANCE_HEADING = re.compile(r"(?im)^#+\s*acceptance")
 STANDING_MARKER = re.compile(r"(?im)^[\s>*-]*\**standing\s*:\**\s*yes\b")
@@ -114,14 +112,6 @@ def load_issues(repo):
         if not data["pageInfo"]["hasNextPage"]:
             return issues
         cursor = data["pageInfo"]["endCursor"]
-
-
-def uses_epics(path):
-    """False only when the file at path has an `Epics: no` line."""
-    if not path.is_file():
-        return True
-    setting = EPICS_SETTING.search(path.read_text(encoding="utf-8"))
-    return not setting or setting.group(1).lower() == "yes"
 
 
 def resolve_type(issue):
@@ -306,7 +296,7 @@ def main():
         print(f"could not read the issues: {error.code if isinstance(error, SystemExit) else error}",
               file=sys.stderr)
         return 2
-    epics = uses_epics(TRACKER_DOC)
+    epics = tracker.uses_epics(TRACKER_DOC)
     return report(check(issues, args.require_wiki, args.exempt_label, epics), issues, epics)
 
 

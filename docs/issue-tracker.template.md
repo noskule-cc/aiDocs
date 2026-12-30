@@ -32,7 +32,7 @@ Two structures meet in an issue. The **product** (what the system is: the wiki, 
 
 Epics: yes
 
-`check-issues.py` reads this line. A project that does not group its work into epics writes `Epics: no`. Then an issue needs no parent, and the parent parts of rule 2 are not checked. Type and feature label stay required. A project with five open issues rarely needs epics.
+`check-issues.py` and `tracker.py check` read this line. A project that does not group its work into epics writes `Epics: no`. Then an issue needs no parent, and the parent parts of rule 2 are not checked. Type and feature label stay required. A project with five open issues rarely needs epics.
 
 Rules, each one checked by `check-issues.py` ([Issue script](#issue-script)):
 

@@ -25,7 +25,7 @@ def item(number, *, type=None, labels=(), parent=None):
     }
 
 
-def check_messages(*items):
+def check_messages(*items, **options):
     pages = iter([
         {"user": {"projectV2": {"fields": {"nodes": [{"name": "Status"}, {"name": "Priority"},
                                                     {"name": "Human action"}]},
@@ -40,7 +40,7 @@ def check_messages(*items):
     out = io.StringIO()
     with mock.patch.object(tracker, "gh_graphql", side_effect=lambda *a, **k: next(pages)), \
             mock.patch.object(tracker, "owner_kind", return_value="user"), redirect_stdout(out):
-        tracker.cmd_check(*tracker.load_board("acme/1", REPO))
+        tracker.cmd_check(*tracker.load_board("acme/1", REPO), **options)
     return out.getvalue()
 
 
@@ -56,6 +56,10 @@ class TypeLabels(unittest.TestCase):
         text = check_messages(item(1, labels=["type:bug"]), item(2, labels=["type:task"]))
         self.assertNotIn("#1 (Backlog) has no parent epic", text)
         self.assertIn("#2 (Backlog) has no parent epic", text)
+
+    def test_without_epics_a_parentless_task_is_not_warned_about(self):
+        text = check_messages(item(2, labels=["type:task"]), epics=False)
+        self.assertNotIn("no parent epic", text)
 
     def test_a_label_typed_epic_is_not_warned_about(self):
         text = check_messages(item(1, labels=["type:epic"]))

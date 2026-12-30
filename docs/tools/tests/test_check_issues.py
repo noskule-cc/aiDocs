@@ -253,7 +253,7 @@ class EpicsSetting(unittest.TestCase):
             path = Path(tmp) / "issue-tracker.md"
             if text is not None:
                 path.write_text(text, encoding="utf-8")
-            return ci.uses_epics(path)
+            return ci.tracker.uses_epics(path)
 
     def test_only_a_no_line_turns_epics_off(self):
         for text in ("Epics: no\n", "# Tracker\r\n\r\nepics:  NO\r\n"):
