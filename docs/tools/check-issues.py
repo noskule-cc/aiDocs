@@ -10,6 +10,10 @@ A type is the native issue type or a `type:<name>` label (a repository may have
 no issue types, or no Epic type among them). Both are read; if an issue carries
 both they must agree.
 
+A project that does not group its work into epics writes a line `Epics: no` in
+docs/issue-tracker.md: an issue then needs no parent, and the rules about where
+it sits under an epic are not checked. Without that line they are.
+
 Stdlib only; talks to GitHub through the `gh` CLI (must be logged in).
 
 Usage:
@@ -21,6 +25,7 @@ import argparse
 import os
 import re
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tracker  # noqa: E402  (shares the gh GraphQL helper with the board script)
@@ -61,6 +66,8 @@ query($owner: String!, $name: String!, $cursor: String) {
 PROSE_DEPENDENCY = re.compile(r"\b(depends on|blocked by|blocks)\s+((?:#\d+(?:\s*(?:,|and|&)\s*)?)+)", re.I)
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 WIKI_REFERENCE = re.compile(r"(?im)^[\s>*-]*\**wiki( page)?\**\s*:|/wiki/|\bwiki/\S+\.md")
+EPICS_SETTING = re.compile(r"(?mi)^Epics:[ \t]*(yes|no)\b")
+TRACKER_DOC = Path(__file__).resolve().parent.parent / "issue-tracker.md"
 REPO_NAME = re.compile(r"[^/\s]+/[^/\s]+")
 ACCEPTANCE_HEADING = re.compile(r"(?im)^#+\s*acceptance")
 STANDING_MARKER = re.compile(r"(?im)^[\s>*-]*\**standing\s*:\**\s*yes\b")
@@ -109,6 +116,14 @@ def load_issues(repo):
         cursor = data["pageInfo"]["endCursor"]
 
 
+def uses_epics(path):
+    """False only when the file at path has an `Epics: no` line."""
+    if not path.is_file():
+        return True
+    setting = EPICS_SETTING.search(path.read_text(encoding="utf-8"))
+    return not setting or setting.group(1).lower() == "yes"
+
+
 def resolve_type(issue):
     """Return (type name or None, problem or None). The name is lower case."""
     names = issue.type_names
@@ -146,7 +161,7 @@ def describe(kind):
     return ("an " if kind[0] in "aeiou" else "a ") + kind
 
 
-def check(issues, require_wiki=False, exempt_labels=()):
+def check(issues, require_wiki=False, exempt_labels=(), epics=True):
     """Return [(severity, issue, message)] for the open issues; closed ones only take part as parents."""
     exempt = {label.lower() for label in exempt_labels}
     by_id = {issue.id: issue for issue in issues}
@@ -209,16 +224,17 @@ def check(issues, require_wiki=False, exempt_labels=()):
             parent_level = LEVELS.get(types[parent.id]) if parent else None
             if level == EPIC and issue.parent_id:
                 add("error", issue, "is an epic with a parent; an epic is top level")
-            elif level is not None and level != EPIC and not issue.parent_id and kind != "bug":
-                add("error", issue, "has no parent epic (only a bug may stay parentless)")
-            elif level == FEATURE and parent and parent_level != EPIC:
-                add("error", issue, f"is a {kind} under #{parent.number}, "
-                    f"{describe(types[parent.id])}; a feature sits under an epic")
-            elif level is not None and level != EPIC and issue.parent_id:
-                top = top_of(issue)
-                if top and LEVELS.get(types[top.id]) != EPIC:
-                    add("error", issue, f"does not belong to an epic: its top is #{top.number}, "
-                        f"{describe(types[top.id])}")
+            elif epics and level not in (None, EPIC):
+                if not issue.parent_id and kind != "bug":
+                    add("error", issue, "has no parent epic (only a bug may stay parentless)")
+                elif level == FEATURE and parent and parent_level != EPIC:
+                    add("error", issue, f"is a {kind} under #{parent.number}, "
+                        f"{describe(types[parent.id])}; a feature sits under an epic")
+                elif issue.parent_id:
+                    top = top_of(issue)
+                    if top and LEVELS.get(types[top.id]) != EPIC:
+                        add("error", issue, f"does not belong to an epic: its top is #{top.number}, "
+                            f"{describe(types[top.id])}")
             if issue.parent_id and not parent:
                 add("warning", issue, "has a parent that was not read (pass its repository with --repo); "
                     "the hierarchy checks skip it")
@@ -255,13 +271,16 @@ def check(issues, require_wiki=False, exempt_labels=()):
     return findings
 
 
-def report(findings, issues):
+def report(findings, issues, epics=True):
     ordered = sorted(findings, key=lambda f: (f[1].repo, f[1].number, f[0]))
     for severity, issue, message in ordered:
         print(f"{severity:7} {issue.ref} {message}")
     errors = sum(1 for f in findings if f[0] == "error")
     checked = sum(1 for issue in issues if issue.open)
-    print(f"\n{checked} open issues checked: {errors} errors, {len(findings) - errors} warnings")
+    print()
+    if not epics:
+        print("epics are off (docs/issue-tracker.md: Epics: no): the parent rules were not checked")
+    print(f"{checked} open issues checked: {errors} errors, {len(findings) - errors} warnings")
     return 1 if errors else 0
 
 
@@ -287,7 +306,8 @@ def main():
         print(f"could not read the issues: {error.code if isinstance(error, SystemExit) else error}",
               file=sys.stderr)
         return 2
-    return report(check(issues, args.require_wiki, args.exempt_label), issues)
+    epics = uses_epics(TRACKER_DOC)
+    return report(check(issues, args.require_wiki, args.exempt_label, epics), issues, epics)
 
 
 if __name__ == "__main__":
