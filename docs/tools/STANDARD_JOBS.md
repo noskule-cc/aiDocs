@@ -57,7 +57,7 @@ Tests the purpose of the docs: can a reader who has only the wiki rebuild the fe
 
 ### Check tracker
 
-Board rules from `issue-tracker.md` that a script can verify: closed but not Done, open but off the board, Test without a `## Manual test` section, Human action missing or left set, more than one open Focus, Ready but blocked, issues without an epic.
+Board rules from `issue-tracker.md` that a script can verify: closed but not Done, open but off the board, Test without a `## Manual test` section, Human action missing or left set, more than one open Focus, Ready but blocked, and with `Epics: yes` issues without an epic.
 
 1. Run `python docs/tools/tracker.py check` (needs a logged-in `gh`)
 2. Exit code non-zero on errors; fix each on the board, warnings are judgment calls

@@ -155,7 +155,7 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 | Command   | Shows |
 |-----------|-------|
 | `status`  | Work waiting for a human by Human action, the current Focus by column, Ready-and-unblocked issues outside it — run at the start of a session |
-| `check`   | Rule violations: closed but not Done, open but off the board, Test without a Manual test section, Human action missing or left set, more than one open Focus, Ready but blocked, issues without an epic. `--fix` clears a Human action left set |
+| `check`   | Rule violations: closed but not Done, open but off the board, Test without a Manual test section, Human action missing or left set, more than one open Focus, Ready but blocked, and with `Epics: yes` issues without an epic. `--fix` clears a Human action left set |
 | `roadmap` | Mermaid dependency graph; `--out <file>` writes it |
 | `set <N> <column> [--action <kind>]` | Moves an issue and sets or clears Human action to match; adds it to the board if missing |
 | `start <N>` / `review <N>` | Moves an issue to In Progress / Review unless it is already further along |

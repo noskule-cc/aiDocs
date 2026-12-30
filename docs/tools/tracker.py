@@ -195,17 +195,18 @@ def mask_code(text):
     return INLINE_CODE.sub(lambda match: " " * len(match.group()), "".join(lines))
 
 
-EPICS_SETTING = re.compile(r"(?mi)^Epics:[ \t]*(yes|no)\b")
+EPICS_SETTING = re.compile(r"(?mi)^[ \t>*-]*\**Epics:\**[ \t]*(yes|no)\b")
 TRACKER_DOC = Path(__file__).resolve().parent.parent / "issue-tracker.md"
 
 
 def uses_epics(path=None):
-    """False only when issue-tracker.md has an `Epics: no` line."""
-    path = path or TRACKER_DOC
-    if not path.is_file():
+    """False only when issue-tracker.md says `Epics: no`. The last such line counts."""
+    try:
+        text = (path or TRACKER_DOC).read_text(encoding="utf-8", errors="replace")
+    except OSError:
         return True
-    setting = EPICS_SETTING.search(path.read_text(encoding="utf-8"))
-    return not setting or setting.group(1).lower() == "yes"
+    settings = EPICS_SETTING.findall(text)
+    return not settings or settings[-1].lower() == "yes"
 
 
 def utf8_output():

@@ -256,7 +256,8 @@ class EpicsSetting(unittest.TestCase):
             return ci.tracker.uses_epics(path)
 
     def test_only_a_no_line_turns_epics_off(self):
-        for text in ("Epics: no\n", "# Tracker\r\n\r\nepics:  NO\r\n"):
+        for text in ("Epics: no\n", "# Tracker\r\n\r\nepics:  NO\r\n", "- Epics: no\n", "> **Epics:** no\n",
+                     "**Epics: no**\n", "Epics: yes\n\nEpics: no\n"):
             self.assertFalse(self.read(text), text)
 
     def test_epics_are_on_by_default(self):
