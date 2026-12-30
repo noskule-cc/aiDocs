@@ -166,7 +166,7 @@ A feature has one name. It is the part after `features-` in the name of its wiki
 | Feature map row | its Behavior cell links `features-<name>` |
 | Verification feature file | `.claude/skills/verify/features/<name>.md` |
 
-`check-docs.py` warns about a name that differs. A feature without a feature map row or a verification file is not a finding.
+`check-docs.py` warns about a name that differs. It compares with the wiki pages where it can read the wiki, and with the Labels table of `issue-tracker.md` where it cannot, for example in CI without a wiki checkout. With neither, it says once that the names are not checked. A feature without a feature map row or a verification file is not a finding.
 
 **A project without some artifact.** The rule binds the artifacts that exist. A project without code declines the feature map. Its label, wiki page and verification file still share the name. A verification skill can exist without a feature map. Its feature files then prove the project's features end to end, for example through a UI from another repository, or through the outputs the project produces.
 

@@ -490,6 +490,21 @@ class FeatureNameTest(unittest.TestCase):
         self.verify("login", "heart_rate_zones")
         self.assertEqual(self.warnings(), [])
 
+    def test_only_feature_links_and_feature_files_are_read(self):
+        self.wiki("login")
+        self.write("docs/feature-map.md", "| Feature | Entry point | Gotchas | Behavior |\n|---|---|---|---|\n"
+                   "| the sub-features-list | `features-grid.render` | - | [wiki: features-login] |\n")
+        self.verify("README", "readme", "INDEX", "_template", "login")
+        self.write(".claude/skills/verify-web/features/login.md")
+        self.write("docs/issue-tracker.md", "## Labels\n\n| Wiki page | Group | Label |\n|---|---|---|\n"
+                   "| `features-login` | app | `login` |\n")
+        self.assertEqual(self.warnings(), [])
+
+    def test_a_verify_file_of_an_older_generator_is_read(self):
+        self.wiki("login")
+        self.write(".claude/skills/verify-web/features/signin.md")
+        self.assertOneWarning("'signin'")
+
     def test_a_feature_map_name_without_a_wiki_page(self):
         self.wiki("login")
         self.feature_map("signin")
@@ -511,9 +526,12 @@ class FeatureNameTest(unittest.TestCase):
         self.verify("login", "signin")
         self.assertOneWarning("signin.md", "no feature label 'signin' in docs/issue-tracker.md")
 
-    def test_no_wiki_and_no_labels_give_no_finding(self):
+    def test_names_without_wiki_and_labels_give_one_hint(self):
         self.feature_map("login")
         self.verify("signin")
+        self.assertOneWarning("feature names are not checked")
+
+    def test_a_project_without_any_feature_artifact_gives_no_finding(self):
         self.assertEqual(self.warnings(), [])
 
     def test_a_page_without_a_map_row_or_verify_file_is_no_finding(self):

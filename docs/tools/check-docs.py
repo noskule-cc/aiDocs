@@ -419,8 +419,11 @@ def wiki_folder(root: Path, pointer: str):
     """The first folder docs/wiki.md names that holds feature pages, or None."""
     for token in re.findall(r"(?:\.{1,2}/|[\w.-]+/)[\w./-]*", pointer):
         folder = root / token
-        if folder.is_dir() and any(folder.glob("features-*.md")):
-            return folder
+        try:
+            if folder.is_dir() and any(folder.glob("features-*.md")):
+                return folder
+        except OSError:
+            continue
     return None
 
 
@@ -437,19 +440,31 @@ def label_feature_names(tracker: str) -> set:
         if header is None:
             header = cells
             continue
-        row = dict(zip(header, cells))
-        if "features-" in row.get("Wiki pages", ""):
-            label = row.get("Label", "")
+        row = dict(zip((h.lower() for h in header), cells))
+        pages = next((cell for name, cell in row.items() if name.startswith("wiki page")), "")
+        if "features-" in pages:
+            label = row.get("label", "")
             names.update(n for n in re.findall(r"`([^`]+)`", label) or [label]
                          if n and not n.startswith("<"))
     return names
 
 
 def map_feature_names(fmap: str) -> set:
-    """Every features-<name> a feature map row links."""
-    return {name.rstrip(".-").removesuffix(".md")
-            for line in fmap.splitlines() if line.lstrip().startswith("|")
-            for name in re.findall(r"features-([\w.-]+)", line)}
+    """Every features-<name> a feature map row links, read from the Behavior
+    column when the table has one."""
+    names, column = set(), None
+    for line in fmap.splitlines():
+        if not line.lstrip().startswith("|"):
+            column = None
+            continue
+        cells = table_cells(line)
+        if column is None:
+            column = cells.index("Behavior") if "Behavior" in cells else slice(None)
+            continue
+        linked = cells[column] if isinstance(column, slice) else cells[column:column + 1]
+        names.update(name.rstrip(".-").removesuffix(".md")
+                     for name in re.findall(r"(?<![\w-])features-([\w.-]+)", " ".join(linked)))
+    return names
 
 
 def feature_names(root: Path, docs: Path) -> dict:
@@ -464,8 +479,8 @@ def feature_names(root: Path, docs: Path) -> dict:
                 if wiki else set(),
         "labels": label_feature_names(read(docs / "issue-tracker.md")),
         "feature map": map_feature_names(read(docs / "feature-map.md")),
-        "verify": {p.stem for p in (root / ".claude/skills/verify/features").glob("*.md")
-                   if p.stem != "README"},
+        "verify": {p.stem for p in (root / ".claude/skills").glob("verify*/features/*.md")
+                   if p.stem.lower() not in ("readme", "index") and not p.stem.startswith("_")},
     }
 
 
@@ -476,6 +491,9 @@ def check_feature_names(root: Path, docs: Path):
     names = feature_names(root, docs)
     anchor = next((a for a in ("wiki", "labels") if names[a]), None)
     if anchor is None:
+        if names["feature map"] or names["verify"]:
+            warn("feature names are not checked: no wiki page 'features-*' is readable and the Labels "
+                 "table of docs/issue-tracker.md names none (DOCUMENTATION_GUIDELINES.md, Feature names)")
         return
     known = {n.lower() for n in names[anchor]}
     for artifact, found in names.items():
