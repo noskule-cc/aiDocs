@@ -402,6 +402,92 @@ def check_feature_map(root: Path, docs: Path):
                   f"'{name}' not found in any source file (stale anchor?)")
 
 
+# Where each artifact names a feature; `{name}` is the name itself.
+FEATURE_SOURCES = {
+    "wiki": "wiki page features-{name}",
+    "labels": "docs/issue-tracker.md",
+    "feature map": "docs/feature-map.md",
+    "verify": ".claude/skills/verify/features/{name}.md",
+}
+
+
+def table_cells(line: str):
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+
+
+def wiki_folder(root: Path, pointer: str):
+    """The first folder docs/wiki.md names that holds feature pages, or None."""
+    for token in re.findall(r"(?:\.{1,2}/|[\w.-]+/)[\w./-]*", pointer):
+        folder = root / token
+        if folder.is_dir() and any(folder.glob("features-*.md")):
+            return folder
+    return None
+
+
+def label_feature_names(tracker: str) -> set:
+    """Labels of the `## Labels` table whose Wiki pages cell names a feature
+    page. A cross-cutting label has no such page, a `<name>` is unfilled."""
+    section = re.search(r"(?ms)^## Labels[ \t]*$(.*?)(?=^## |\Z)", tracker)
+    names, header = set(), None
+    for line in (section[1] if section else "").splitlines():
+        if not line.startswith("|"):
+            header = None
+            continue
+        cells = table_cells(line)
+        if header is None:
+            header = cells
+            continue
+        row = dict(zip(header, cells))
+        if "features-" in row.get("Wiki pages", ""):
+            label = row.get("Label", "")
+            names.update(n for n in re.findall(r"`([^`]+)`", label) or [label]
+                         if n and not n.startswith("<"))
+    return names
+
+
+def map_feature_names(fmap: str) -> set:
+    """Every features-<name> a feature map row links."""
+    return {name.rstrip(".-").removesuffix(".md")
+            for line in fmap.splitlines() if line.lstrip().startswith("|")
+            for name in re.findall(r"features-([\w.-]+)", line)}
+
+
+def feature_names(root: Path, docs: Path) -> dict:
+    """Artifact -> the feature names it uses. An artifact the project does not
+    have, or a wiki that is not readable here, gives an empty set."""
+    def read(path):
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+    wiki = wiki_folder(root, read(docs / "wiki.md"))
+    return {
+        "wiki": {p.stem.removeprefix("features-") for p in wiki.glob("features-*.md")}
+                if wiki else set(),
+        "labels": label_feature_names(read(docs / "issue-tracker.md")),
+        "feature map": map_feature_names(read(docs / "feature-map.md")),
+        "verify": {p.stem for p in (root / ".claude/skills/verify/features").glob("*.md")
+                   if p.stem != "README"},
+    }
+
+
+def check_feature_names(root: Path, docs: Path):
+    """One name per feature (issue #117). The wiki page name is the anchor,
+    the label name when the wiki is not readable. Warnings only: a project
+    with older names must not fail CI on an update."""
+    names = feature_names(root, docs)
+    anchor = next((a for a in ("wiki", "labels") if names[a]), None)
+    if anchor is None:
+        return
+    known = {n.lower() for n in names[anchor]}
+    for artifact, found in names.items():
+        for name in sorted(found):
+            if name.lower() in known:
+                continue
+            missing = (f"wiki page 'features-{name}'" if anchor == "wiki"
+                       else f"feature label '{name}' in docs/issue-tracker.md")
+            warn(f"{FEATURE_SOURCES[artifact].format(name=name)}: feature '{name}' has no "
+                 f"{missing} (one name per feature: DOCUMENTATION_GUIDELINES.md, Feature names)")
+
+
 def check_standard_references(root: Path, manifest):
     """Every shipped docs template is referenced from INDEX.md and the setup
     skill, so a new standard file cannot be orphaned inside the standard
@@ -551,6 +637,7 @@ def main(argv=None):
     check_registration(root, docs, manifest)
     check_standard_rows_in_project_files(root, docs, manifest)
     check_feature_map(root, docs)
+    check_feature_names(root, docs)
     check_standard_references(root, manifest)
     check_situational_table(root, docs, manifest, declines)
     check_template_copies(root, docs)
