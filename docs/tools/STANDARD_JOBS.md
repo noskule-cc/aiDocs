@@ -64,7 +64,7 @@ Board rules from `issue-tracker.md` that a script can verify: closed but not Don
 
 ### Check issues
 
-The issue hierarchy of `issue-tracker.md` that a script can verify: type and level, feature labels, parents, epics with acceptance criteria, order written in prose instead of native "blocked by", the wiki page of a Feature.
+The issue hierarchy of `issue-tracker.md` that a script can verify: type and level, feature labels, parents, epics with acceptance criteria, order written in prose instead of native "blocked by", the wiki page of a Feature. The check reads the `Epics:` line of `docs/issue-tracker.md`. With `Epics: no` it skips the parent rules.
 
 1. Run `python docs/tools/check-issues.py` (needs a logged-in `gh`; repeat `--repo` for each repository of a project that spans several)
 2. Exit 0: no errors (warnings never fail); exit 1: errors found, fix each in the issue, warnings are judgment calls (a closed-out epic is proposed to the owner, never closed by the agent); exit 2: GitHub could not be read, so the run says nothing about the issues

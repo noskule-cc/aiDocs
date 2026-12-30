@@ -12,7 +12,7 @@ Creates GitHub issues following `docs/issue-tracker.md`, the single source for t
 ## Workflow
 
 1. **Read** `docs/issue-tracker.md` in full
-2. **Place** the issue in the hierarchy (`issue-tracker.md` › Hierarchy): epic, feature or task level, and its parent. When no epic fits, the epic is the missing piece: create it first, with acceptance criteria. A Feature body has a `Wiki: <page>` line
+2. **Place** the issue in the hierarchy (`issue-tracker.md` › Hierarchy): epic, feature or task level, and its parent. With `Epics: no` in `docs/issue-tracker.md`, an issue needs no parent: skip the epic and the link in step 6. When no epic fits, the epic is the missing piece: create it first, with acceptance criteria. A Feature body has a `Wiki: <page>` line
 3. **Draft** the title and a body with the sections the issue type needs
 4. **Sign** the body as the "Sign as an agent" convention in `issue-tracker.md` says
 5. **Create** the issue, set its type (the native type, or the `type:<name>` label where the account has no issue types) and its feature label
