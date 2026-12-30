@@ -155,6 +155,30 @@ devices-ble-polar.md
 **Before writing:** Check wiki index to avoid duplication
 **After writing:** Update the sidebar
 
+#### Feature names
+
+A feature has one name. It is the part after `features-` in the name of its wiki page. The page `features-heart_rate_zones` gives the name `heart_rate_zones`. Every artifact the project has uses that name:
+
+| Artifact | Name |
+|----------|------|
+| Feature label | `<name>` |
+| Wiki page | `features-<name>` |
+| Feature map row | its Behavior cell links `features-<name>` |
+| Verification feature file | `.claude/skills/verify/features/<name>.md` |
+
+`check-docs.py` warns about a name that differs. It compares with the wiki pages where it can read the wiki, and with the Labels table of `issue-tracker.md` where it cannot, for example in CI without a wiki checkout. With neither, it says once that the names are not checked. A feature without a feature map row or a verification file is not a finding.
+
+**A project without some artifact.** The rule binds the artifacts that exist. A project without code declines the feature map. Its label, wiki page and verification file still share the name. A verification skill can exist without a feature map. Its feature files then prove the project's features end to end, for example through a UI from another repository, or through the outputs the project produces.
+
+**Sub-features.** A sub-feature gets its own name exactly when it gets its own wiki page. Split a part out into its own page when one of these is true:
+
+- A user can start that part by itself.
+- `## What It Does` needs two separate answers.
+
+Length is a signal and not the rule. Look at a page again when it passes about 150 lines.
+
+Cross-cutting labels (`SYSTEM`, `security`) name no feature and need no page.
+
 #### Structure: Behavior, Rationale, Components
 
 A wiki page describes the feature for **any** platform. Per-platform sections (`## Android Implementation`, `## iOS Implementation`), class names and OS API names do not belong on it: they are obvious from the code, go stale with every refactor, and tie the page to one port. A platform quirk that changes the behaviour goes inline, marked `PLATFORM:`; file and class maps are the code index's job.
@@ -270,4 +294,4 @@ Applies to both docs/ and wiki/.
 
 ---
 
-**Last Updated:** 2026-12-26
+**Last Updated:** 2026-12-30

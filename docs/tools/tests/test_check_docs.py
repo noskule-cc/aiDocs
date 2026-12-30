@@ -438,6 +438,127 @@ class SeededDefectTest(unittest.TestCase):
 STAMP = "docs/.aidocs-version"
 
 
+class FeatureNameTest(unittest.TestCase):
+    """One name per feature across wiki page, label, feature map and verify
+    file (issue #117). The wiki sits next to the project, as a GitHub wiki."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.root = self.tmp / "app"
+        self.write("docs/wiki.md", "# Wiki\n\n- **Local path:** `../app.wiki/` (relative to project root)\n")
+
+    def write(self, path, text="x\n"):
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text, encoding="utf-8")
+
+    def wiki(self, *names):
+        folder = self.tmp / "app.wiki"
+        folder.mkdir(exist_ok=True)
+        for name in names:
+            (folder / f"features-{name}.md").write_text("x\n", encoding="utf-8")
+
+    def labels(self, *rows):
+        self.write("docs/issue-tracker.md", "# Tracker\n\n## Labels\n\n| Label | Wiki pages |\n|---|---|\n"
+                   + "".join(f"| {label} | {pages} |\n" for label, pages in rows) + "\n## Board\n")
+
+    def feature_map(self, *names):
+        self.write("docs/feature-map.md", "| Feature | Entry point | Gotchas | Behavior |\n|---|---|---|---|\n"
+                   + "".join(f"| x | `A.b` | - | [wiki](../../app.wiki/features-{n}.md) |\n" for n in names))
+
+    def verify(self, *names):
+        for name in names:
+            self.write(f".claude/skills/verify/features/{name}.md")
+
+    def warnings(self):
+        cd = load("check-docs.py")
+        cd.check_feature_names(self.root, self.root / "docs")
+        self.assertEqual(cd.errors, [])
+        return cd.warnings
+
+    def assertOneWarning(self, *parts):
+        found = self.warnings()
+        self.assertEqual(len(found), 1, found)
+        for part in parts:
+            self.assertIn(part, found[0])
+
+    def test_matching_names_give_no_warning(self):
+        self.wiki("login", "heart_rate_zones")
+        self.labels(("`login`", "`features-login`"))
+        self.feature_map("login", "heart_rate_zones")
+        self.verify("login", "heart_rate_zones")
+        self.assertEqual(self.warnings(), [])
+
+    def test_only_feature_links_and_feature_files_are_read(self):
+        self.wiki("login")
+        self.write("docs/feature-map.md", "| Feature | Entry point | Gotchas | Behavior |\n|---|---|---|---|\n"
+                   "| the sub-features-list | `features-grid.render` | - | [wiki: features-login] |\n")
+        self.verify("README", "readme", "INDEX", "_template", "login")
+        self.write(".claude/skills/verify-web/features/login.md")
+        self.write("docs/issue-tracker.md", "## Labels\n\n| Wiki page | Group | Label |\n|---|---|---|\n"
+                   "| `features-login` | app | `login` |\n")
+        self.assertEqual(self.warnings(), [])
+
+    def test_a_verify_file_of_an_older_generator_is_read(self):
+        self.wiki("login")
+        self.write(".claude/skills/verify-web/features/signin.md")
+        self.assertOneWarning("'signin'")
+
+    def test_a_feature_map_name_without_a_wiki_page(self):
+        self.wiki("login")
+        self.feature_map("signin")
+        self.assertOneWarning("docs/feature-map.md", "'signin'", "no wiki page 'features-signin'")
+
+    def test_a_verify_file_with_another_name_and_readme_is_ignored(self):
+        self.wiki("login")
+        self.verify("README", "signin")
+        self.assertOneWarning(".claude/skills/verify/features/signin.md", "'signin'")
+
+    def test_a_label_that_differs_from_its_page(self):
+        self.wiki("login")
+        self.labels(("`auth`", "`features-login`"), ("`SYSTEM`", "-"), ("`security`", ""),
+                    ("`<name>`", "`features-<name>`"))
+        self.assertOneWarning("docs/issue-tracker.md", "'auth'")
+
+    def test_labels_are_the_anchor_without_a_readable_wiki(self):
+        self.labels(("`login`", "`features-login`"))
+        self.verify("login", "signin")
+        self.assertOneWarning("signin.md", "no feature label 'signin' in docs/issue-tracker.md")
+
+    def test_names_without_wiki_and_labels_give_one_hint(self):
+        self.feature_map("login")
+        self.verify("signin")
+        self.assertOneWarning("feature names are not checked")
+
+    def test_a_project_without_any_feature_artifact_gives_no_finding(self):
+        self.assertEqual(self.warnings(), [])
+
+    def test_a_page_without_a_map_row_or_verify_file_is_no_finding(self):
+        self.wiki("login", "export")
+        self.feature_map("login")
+        self.verify("login")
+        self.assertEqual(self.warnings(), [])
+
+    def test_case_does_not_matter(self):
+        self.wiki("Login")
+        self.verify("login")
+        self.assertEqual(self.warnings(), [])
+
+    def test_a_wiki_inside_the_repository_is_found(self):
+        self.write("docs/wiki.md", "Our wiki is `docs/runbooks/`.\n")
+        self.write("docs/runbooks/features-login.md")
+        self.verify("signin")
+        self.assertOneWarning("no wiki page 'features-signin'")
+
+    def test_main_runs_the_check(self):
+        build(self.root, extra=["docs/runbooks/features-login.md"])
+        self.write("docs/wiki.md", "`docs/runbooks/`\n")
+        self.verify("signin")
+        _, _, out = run_main(self.root)
+        self.assertIn("feature 'signin' has no wiki page", out)
+
+
 STANDARD_JOBS_DOC = ("# Standard Jobs\n\n| Job | Command |\n|---|---|\n"
                      "| [Check docs (mechanical)](#check-docs) | `x` |\n"
                      "| [Triage evals](#triage-evals) | `y` |\n")

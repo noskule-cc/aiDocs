@@ -7,6 +7,7 @@ Routing table for triage. Bug reports speak feature language ("scanning hangs wh
 - One row per user-facing feature. Skip features whose location is obvious from structure or naming (minimalism Q2, applied per row).
 - **No file inventories** — they rot fast and duplicate grep. Agents trace from the entry point.
 - Behavior and rationale live on the wiki feature page — link, never restate.
+- The row links `features-<name>`. The feature label and the verification file use the same `<name>` ([Feature names](DOCUMENTATION_GUIDELINES.md#feature-names)).
 - How to launch and drive a feature lives in the project's verification skill (`.claude/skills/verify/`, `verify-*/` from older generators), if one exists — link, never restate. Gotchas here stay code-level: invariants and symptom hints.
 - Entry points must be grep-able identifiers; `check-docs.py` fails when one no longer resolves in the source tree. CI runs it when [`docs-lint.yml` is installed](../.claude/skills/setup/SKILL.md#step-2--apply).
 

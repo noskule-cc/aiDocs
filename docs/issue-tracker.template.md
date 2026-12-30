@@ -56,13 +56,13 @@ Whether a repository has issue types depends on the owner and the repository: an
 
 ## Labels
 
-Labels name the **feature** an issue touches, not an organizational concept (types classify). Keep one label set per project, and mirror the product: a label per wiki section or product feature, so one filter gives all work on it. Cross-cutting labels (`SYSTEM` for tooling and CI, `security`) are allowed.
+Labels name the **feature** an issue touches, not an organizational concept (types classify). Keep one label set per project, and mirror the product: a label per product feature, so one filter gives all work on it. A feature label has the name of its wiki page `features-<label>` ([Feature names](DOCUMENTATION_GUIDELINES.md#feature-names)). Cross-cutting labels (`SYSTEM` for tooling and CI, `security`) are allowed. They have no page: write `-`.
 
 `[Fill in at setup: the area labels and the wiki pages each covers]`
 
 | Label | Wiki pages |
 |-------|------------|
-| `<feature>` | `<page-prefix>-*.md` |
+| `<name>` | `features-<name>` |
 
 A feature is not an epic: an epic is a deliverable increment that closes, a label stays. `check-issues.py` takes every label except `type:` labels and GitHub's nine defaults (`bug`, `documentation`, `duplicate`, `enhancement`, `good first issue`, `help wanted`, `invalid`, `question`, `wontfix`) as a feature label; pass `--exempt-label` for others that are not features.
 

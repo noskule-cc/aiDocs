@@ -28,7 +28,7 @@ Commands carry no project values. `tracker.py`, `check-issues.py` and `issue-gra
 
 ### Check docs
 
-Mechanical structural checks: link resolution (case-sensitive), orphan pages, index consistency, template hygiene, standard-set references, feature-map entry-point resolution.
+Mechanical structural checks: link resolution (case-sensitive), orphan pages, index consistency, template hygiene, standard-set references, feature-map entry-point resolution, one name per feature (warnings).
 
 1. Run `python docs/tools/check-docs.py`
 2. Exit code non-zero on errors; warnings don't fail the build
