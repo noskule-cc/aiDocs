@@ -32,6 +32,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 # Column names of the Status field, in board order (issue-tracker.md).
 STATUSES = ["Backlog", "Refine", "Ready", "In Progress", "Needs decision",
@@ -194,6 +195,20 @@ def mask_code(text):
     return INLINE_CODE.sub(lambda match: " " * len(match.group()), "".join(lines))
 
 
+EPICS_SETTING = re.compile(r"(?mi)^[ \t>*-]*\**Epics:\**[ \t]*(yes|no)\b")
+TRACKER_DOC = Path(__file__).resolve().parent.parent / "issue-tracker.md"
+
+
+def uses_epics(path=None):
+    """False only when issue-tracker.md says `Epics: no`. The last such line counts."""
+    try:
+        text = (path or TRACKER_DOC).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return True
+    settings = EPICS_SETTING.findall(text)
+    return not settings or settings[-1].lower() == "yes"
+
+
 def utf8_output():
     """Print UTF-8 whatever the console or a redirect would pick (cp1252 on Windows cannot show → or …)."""
     for stream in (sys.stdout, sys.stderr):
@@ -326,7 +341,7 @@ def cmd_status(fields, items, milestones, off_board):
     return 0
 
 
-def cmd_check(fields, items, milestones, off_board, fix=None):
+def cmd_check(fields, items, milestones, off_board, fix=None, epics=True):
     """fix: (project, repo) to clear Human action left on columns that carry none."""
     errors, warnings = [], []
     for name in ["Status", "Priority", HUMAN_FIELD]:
@@ -374,7 +389,7 @@ def cmd_check(fields, items, milestones, off_board, fix=None):
             if i["milestone"]:
                 warnings.append(f"{ref} is an epic in a Focus; put its sub-issues there instead")
             continue
-        if i["parent"] is None and i["type"] != BUG_TYPE:
+        if epics and i["parent"] is None and i["type"] != BUG_TYPE:
             warnings.append(f"{ref} has no parent epic")
         if i["status"] == "Ready" and i["blocked_by"]:
             warnings.append(f"{ref} is Ready but blocked by "
@@ -585,7 +600,7 @@ def main():
     if args.command == "status":
         return cmd_status(*board)
     if args.command == "check":
-        return cmd_check(*board, fix=(args.project, repo) if args.fix else None)
+        return cmd_check(*board, fix=(args.project, repo) if args.fix else None, epics=uses_epics())
     return cmd_roadmap(*board, out=args.out)
 
 

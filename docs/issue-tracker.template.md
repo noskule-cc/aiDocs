@@ -30,10 +30,14 @@ Two structures meet in an issue. The **product** (what the system is: the wiki, 
 | **Feature** | Feature, Story | one user-visible change; names the wiki page it changes | the page is updated and its acceptance scenarios pass |
 | **Task** | Task, Bug, Spike, Refactor, Documentation, Idea | one PR-sized unit | its PR merges |
 
+Epics: yes
+
+`check-issues.py` and `tracker.py check` read this line. A project that does not group its work into epics writes `Epics: no`. Then an issue needs no parent, and the parent parts of rule 2 are not checked. Type and feature label stay required. A project with five open issues rarely needs epics.
+
 Rules, each one checked by `check-issues.py` ([Issue script](#issue-script)):
 
 1. **At most three levels deep**: epic, feature, task, or epic, task, sub-task. GitHub allows deeper nesting; the standard does not
-2. **An epic is top level.** Every other issue belongs to an epic: its parent chain ends at one. A bug that fits no epic may stay parentless, but then nothing may sit under it. A feature sits directly under an epic, never under a feature or a task
+2. **An epic is top level.** With `Epics: yes`, every other issue belongs to an epic: its parent chain ends at one. A bug that fits no epic may stay parentless, but then nothing may sit under it. A feature then sits directly under an epic, never under a feature or a task
 3. **Every issue has a type**: the native issue type, or a `type:` label where there are none
 4. **Order only through native "blocked by"**, never in prose ("Depends on #5" cannot be read by any tool). Blockers outside the epic or repository are fine
 5. **An epic is never a standing section.** It has acceptance criteria and can close; a standing epic (Maintenance) says so with a `Standing: yes` line in its body (the word "standing" elsewhere does not count). An agent proposes closing it, the owner closes it
@@ -151,7 +155,7 @@ An issue in **Test** carries a `## Manual test` section, in its body or a commen
 | Command   | Shows |
 |-----------|-------|
 | `status`  | Work waiting for a human by Human action, the current Focus by column, Ready-and-unblocked issues outside it — run at the start of a session |
-| `check`   | Rule violations: closed but not Done, open but off the board, Test without a Manual test section, Human action missing or left set, more than one open Focus, Ready but blocked, issues without an epic. `--fix` clears a Human action left set |
+| `check`   | Rule violations: closed but not Done, open but off the board, Test without a Manual test section, Human action missing or left set, more than one open Focus, Ready but blocked, and with `Epics: yes` issues without an epic. `--fix` clears a Human action left set |
 | `roadmap` | Mermaid dependency graph; `--out <file>` writes it |
 | `set <N> <column> [--action <kind>]` | Moves an issue and sets or clears Human action to match; adds it to the board if missing |
 | `start <N>` / `review <N>` | Moves an issue to In Progress / Review unless it is already further along |
@@ -193,7 +197,8 @@ Exit 0: every item is `ok`. Exit 1: something is left, `manual` items included. 
 `python docs/tools/check-issues.py [--repo <owner>/<name> ...]` reads the issues over the API (no board needed; repeat `--repo` for a project spanning repositories) and exits 2 when it could not read the issues (an unreadable API, a repository not found, a `--repo` that is not `<owner>/<name>`) and exits 1 on:
 
 - an issue without a type, with an unknown or conflicting one, or without a feature label (an epic without one only warns; more than two labels warns)
-- a non-bug without a parent, an epic with a parent, a feature under anything but an epic, an issue whose parent chain does not end at an epic, nesting deeper than three levels
+- an epic with a parent, nesting deeper than three levels
+- unless the document says `Epics: no` ([Hierarchy](#hierarchy)): a non-bug without a parent, a feature under anything but an epic, an issue whose parent chain does not end at an epic
 - an epic without acceptance criteria (and without a `Standing: yes` line; code and comments do not count for either); a closed epic with open sub-issues at any depth; it warns when every sub-issue of an open epic, at any depth, is closed, or when it has none, and when an issue's parent is in a repository that was not read
 - "Depends on #n" / "Blocked by #n" / "Blocks #n" in prose with no native link (code and comments are ignored)
 - a Feature naming no wiki page: a warning, an error with `--require-wiki`

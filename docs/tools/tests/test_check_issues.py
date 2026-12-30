@@ -1,6 +1,8 @@
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest import mock
 
 from loader import load
@@ -226,6 +228,43 @@ class Epics(unittest.TestCase):
         self.assertEqual(messages(node(1, state="CLOSED", labels=())), [])
 
 
+class EpicsOff(unittest.TestCase):
+    def test_a_parentless_task_needs_no_parent(self):
+        self.assertEqual(messages(node(1, type="Task"), epics=False), [])
+
+    def test_a_feature_may_sit_under_a_task(self):
+        tree = (node(1, type="Task"), node(2, type="Feature", parent=1, body="Wiki: x"))
+        self.assertIn("a feature sits under an epic", for_issue(messages(*tree), 2)[0][1])
+        self.assertEqual(messages(*tree, epics=False), [])
+
+    def test_type_and_area_label_are_still_required(self):
+        result = messages(node(1), node(2, type="Task", labels=()), epics=False)
+        self.assertIn("has no type", for_issue(result, 1)[0][1])
+        self.assertEqual(for_issue(result, 2), [("error", NO_AREA)])
+
+    def test_an_epic_still_needs_acceptance_criteria(self):
+        result = messages(node(1, type="Epic", body="Just a bucket"), node(2, type="Task", parent=1), epics=False)
+        self.assertEqual([severity for severity, _ in for_issue(result, 1)], ["error"])
+
+
+class EpicsSetting(unittest.TestCase):
+    def read(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "issue-tracker.md"
+            if text is not None:
+                path.write_text(text, encoding="utf-8")
+            return ci.tracker.uses_epics(path)
+
+    def test_only_a_no_line_turns_epics_off(self):
+        for text in ("Epics: no\n", "# Tracker\r\n\r\nepics:  NO\r\n", "- Epics: no\n", "> **Epics:** no\n",
+                     "**Epics: no**\n", "Epics: yes\n\nEpics: no\n"):
+            self.assertFalse(self.read(text), text)
+
+    def test_epics_are_on_by_default(self):
+        for text in ("Epics: yes\n", "# Tracker\n", None, "Without them, the Epics: no line is what you write.\n"):
+            self.assertTrue(self.read(text), text)
+
+
 class Wiki(unittest.TestCase):
     epic = node(1, type="Epic", body=EPIC_BODY)
 
@@ -306,6 +345,17 @@ class Run(unittest.TestCase):
         self.assertEqual([call["cursor"] for call in self.calls], [None, "c"])
         self.assertIn("acme/app#2 has no parent epic", out)
         self.assertIn("2 open issues checked: 1 errors, 1 warnings", out)
+
+    def test_the_project_setting_turns_the_parent_rules_off_and_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Path(tmp) / "issue-tracker.md"
+            doc.write_text("Epics: no\n", encoding="utf-8")
+            with mock.patch.object(ci, "TRACKER_DOC", doc):
+                code, out = self.run_main([self.page([node(1, type="Task")])], ["--repo", REPO])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[-2:], [
+            "epics are off (docs/issue-tracker.md: Epics: no): the parent rules were not checked",
+            "1 open issues checked: 0 errors, 0 warnings"])
 
     def test_clean_repos_exit_zero_and_every_repo_is_read(self):
         other = node(1, type="Bug")
